@@ -70,7 +70,7 @@ function Linha({ p, n, lugar, souEu, venceu, jaChamei, onChamar, onVer }) {
             ? p.picks.map((x, i) => x.prova
               ? <button key={i} className={x.prova.foto ? 'mostrou' : 'mostrou balao'} onClick={() => onVer(i)} aria-label={`${x.texto}: feita. Ver ${x.prova.foto ? 'a foto' : 'o que escreveu'}`} title={x.texto}>{x.prova.foto ? <Miniatura id={x.prova.id} icone={x.icone} /> : <Icone nome={x.icone} tam={18} />}</button>
               : <span key={i} className={x.done ? 'feita' : ''} role="img" aria-label={`${x.texto}: ${x.done ? 'feita' : 'por fazer'}`} title={x.texto}><Icone nome={x.icone} tam={19} /></span>)
-            : <small>Ainda não escolheu</small>}
+            : <small>Não escolheu</small>}
         </div>
         {!souEu && !feitas && <button className="cutucar" disabled={jaChamei} onClick={onChamar}><Icone nome="chamar" tam={18} />{jaChamei ? 'Chamou' : 'Chamar atenção'}</button>}
       </div>

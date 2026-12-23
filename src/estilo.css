@@ -73,10 +73,12 @@ h1, h2 { font-weight: 750; line-height: 1.05; letter-spacing: -.02em; text-wrap:
 .nota { color: var(--baixo); }
 
 /* perfil inicial */
+.entrada:has(> .eu) { padding-bottom: 60px; }
 .eu { display: grid; gap: 28px; align-content: start; min-width: 0; }
 .quem { display: flex; align-items: center; gap: 20px; min-width: 0; }
 .quem > div { min-width: 0; }
-.quem .retrato { flex: none; }
+.trocar-boneco { flex: none; border-radius: 32%; }
+.trocar-boneco:hover { box-shadow: 0 0 0 2px var(--texto); }
 .quem .saldo { margin-top: 4px; }
 .quem .saldo b { font-size: 1.300rem; }
 .quem h1 { font-size: clamp(1.700rem, 7.500vw, 3.200rem); font-weight: 850; overflow-wrap: anywhere; }
@@ -210,6 +212,28 @@ button.quadro:hover { background: var(--bloco); color: var(--texto); }
 @keyframes revelar { from { filter: brightness(0) saturate(0); } 60% { filter: brightness(.7) saturate(.2); } }
 @media (prefers-reduced-motion: reduce) { .quadro img { animation: none; } }
 
+/* avisos */
+.ativar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; margin-top: 10px; border-radius: 24px; background: var(--bloco); }
+.linha { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 10px 18px; border-radius: 24px; text-align: left; }
+.linha:hover { background: var(--bloco-2); }
+.linha b { font-weight: 650; }
+.fecha { display: grid; place-items: center; width: 52px; height: 58px; border-radius: 24px; color: var(--baixo); }
+.fecha:hover { color: var(--texto); }
+.ativar > p { grid-column: 1 / -1; padding: 2px 18px 16px; }
+.como { max-width: 52ch; color: var(--baixo); }
+.avisos { max-width: 520px; }
+.avisos h2 { font-size: 1.300rem; }
+.avisos .como { margin-top: 6px; }
+.chave { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; min-height: 46px; text-align: left; }
+.chave i { flex: none; width: 46px; height: 28px; padding: 4px; border-radius: 14px; background: var(--bloco-2); }
+.chave i::after { content: ''; display: block; width: 20px; height: 20px; border-radius: 50%; background: var(--baixo); transition: translate .15s; }
+.chave[aria-checked=true] i { background: var(--texto); }
+.chave[aria-checked=true] i::after { background: #000; translate: 18px; }
+.quais { color: var(--baixo); }
+.quais [aria-checked=true] { color: var(--texto); }
+.quadro.falta { align-content: center; gap: 8px; }
+.falta > span:last-child { display: flex; align-items: center; gap: 5px; font-size: .92rem; font-weight: 600; }
+
 /* lista de contatos */
 .perfil { display: none; }
 .capa { position: relative; display: block; width: 100%; height: 132px; overflow: hidden; border-radius: 26px; background: var(--bloco); }
@@ -247,6 +271,8 @@ button.quadro:hover { background: var(--bloco); color: var(--texto); }
 .placar dd { margin: 0; font-weight: 650; }
 .placar .grupo p { color: var(--baixo); font-size: .95rem; }
 .tres { display: flex; gap: 9px; color: #5c5852; min-height: 32px; align-items: center; }
+.tres:has(small) { min-width: 0; }
+.tres small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tres span { display: grid; }
 .tres .feita { color: var(--c); }
 .mostrou { position: relative; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 11px; background: var(--bloco-2); color: var(--c); }
@@ -254,7 +280,7 @@ button.quadro:hover { background: var(--bloco); color: var(--texto); }
 .mostrou img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 .mostrou:hover { box-shadow: 0 0 0 2px var(--texto); }
 .balao { border-radius: 12px 12px 12px 3px; background: var(--c); color: #000; }
-.cutucar { display: flex; align-items: center; gap: 6px; font-size: .92rem; padding: 4px 0; }
+.cutucar { flex: none; white-space: nowrap; display: flex; align-items: center; gap: 6px; font-size: .92rem; padding: 4px 0; }
 .cutucar:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 4px; }
 .cutucar:disabled { color: var(--baixo); }
 .vagos { margin-top: 14px; color: var(--baixo); }

@@ -14,7 +14,7 @@ export class Erro extends Error {
   constructor(status, msg) { super(msg); this.status = status }
 }
 
-// contas: { chave: { usuario, sal, hash, visual, pontos, tem, ganhos, feitos } } · sessoes: { sha256 do token: { conta, ate } }
+// contas: { chave: { usuario, sal, hash, visual, pontos, tem, ganhos, feitos, aparelhos, avisar, avisados } } · sessoes: { sha256 do token: { conta, ate } }
 const lido = existsSync(ARQ) ? JSON.parse(readFileSync(ARQ, 'utf8')) : {}
 const contas = new Map(Object.entries(lido.contas ?? {}))
 const sessoes = new Map(Object.entries(lido.sessoes ?? {}))
@@ -125,3 +125,4 @@ export function quemE(req) {
 }
 export const lerConta = (chave) => contas.get(chave)
 export const todasAsContas = () => contas.values()
+export const contasComChave = () => contas.entries()

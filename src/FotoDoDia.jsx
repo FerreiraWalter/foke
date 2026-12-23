@@ -11,7 +11,7 @@ const abertos = () => { try { return JSON.parse(localStorage.getItem(CHAVE)) ?? 
 export const Fogos = ({ de, tam }) => de.map((p) => <span key={p.id} style={{ color: CORES[p.cor].base }}><Icone nome="fogo" tam={tam} /></span>)
 
 /** Fechada até a pessoa tocar. As fotos dos outros ficam tampadas até ela mandar a dela. */
-export function FotoDoDia({ sala, eu, mandar, ver, trancada, convidar }) {
+export function FotoDoDia({ sala, eu, mandar, ver, trancada, convidar, pedir }) {
   const [dia, setDia] = useState(() => abertos()[sala.codigo])
   const [ajuda, setAjuda] = useState(false)
   const mandei = !!eu.fotoDoDia
@@ -52,7 +52,13 @@ export function FotoDoDia({ sala, eu, mandar, ver, trancada, convidar }) {
           return (
             <li key={p.id} style={{ '--c': CORES[p.cor].base }}>
               {!f && meu && <button className="quadro minha" onClick={mandar} aria-label="Mandar a sua foto"><Icone nome="camera" tam={34} /></button>}
-              {!f && !meu && <span className="quadro"><Retrato tam={40} visual={p.visual} apagado /></span>}
+              {!f && !meu && !mandei && <span className="quadro"><Retrato tam={40} visual={p.visual} apagado /></span>}
+              {!f && !meu && mandei && (
+                <button className="quadro falta" disabled={p.pedidos.includes(eu.id)} onClick={() => pedir(p.id)}>
+                  <Retrato tam={40} visual={p.visual} apagado />
+                  <span><Icone nome="chamar" tam={16} />{p.pedidos.includes(eu.id) ? 'Pediu' : 'Pedir'}<span className="so-leitor"> a foto de {p.nome}</span></span>
+                </button>
+              )}
               {f && !mandei && <button className="quadro tampada" onClick={trancada} aria-label={`Foto de ${p.nome}, tampada até você mandar a sua`}><Retrato tam={40} visual={p.visual} /></button>}
               {f && mandei && (
                 <button className="quadro cheia" onClick={() => ver(p.id)} aria-label={`Ver a foto de ${p.nome}`}>

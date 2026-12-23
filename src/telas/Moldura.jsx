@@ -27,7 +27,7 @@ export function useLarga() {
   return larga
 }
 
-/** Fundo das telas de fora da sala: título à esquerda, formulário à direita e o fogo no chão. */
+/** Fundo das telas de fora da sala: título à esquerda, formulário à direita e o fogo no chão. Com `topo` (o perfil), sem o fogo. */
 export function Moldura({ codigo, convite, cor = 'ferrugem', topo, children }) {
   const { sala, cheia, erro } = convite
   const larga = useLarga()
@@ -47,7 +47,7 @@ export function Moldura({ codigo, convite, cor = 'ferrugem', topo, children }) {
         </section>
       )}
       {children}
-      <Fogo chamas={chamas} {...(larga ? { colunas: 120, linhas: 44 } : { colunas: 70, linhas: 36 })} />
+      {!topo && <Fogo chamas={chamas} {...(larga ? { colunas: 120, linhas: 44 } : { colunas: 70, linhas: 36 })} />}
     </main>
   )
 }

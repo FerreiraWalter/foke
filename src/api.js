@@ -39,5 +39,8 @@ const abrirConta = (acao) => async (dados) => {
 }
 export const criarConta = abrirConta('criar')
 export const entrarNaConta = abrirConta('entrar')
-export const sairDaConta = () => pedir('/sair', {}, '/api/conta')
+export const sairDaConta = (aparelho) => pedir('/sair', { aparelho }, '/api/conta')
 export const verConta = () => pedir('', undefined, '/api/conta').then((r) => r.conta)
+/** 'visual' ou 'comprar', direto na conta. Devolve a conta nova. */
+export const mexerNoBoneco = (acao, dados) => pedir('/' + acao, dados, '/api/conta').then((r) => r.conta)
+export const avisos = (acao = '', corpo) => pedir(acao, corpo, '/api/avisos')

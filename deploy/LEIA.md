@@ -26,6 +26,7 @@ O mesmo comando. Salas e contas ficam como estão. Se a versão nova não subir,
 | --- | --- |
 | App | `/var/www/foke` (a versão anterior em `/var/www/foke.anterior`) |
 | Salas, contas e fotos do dia | `/var/lib/foke` |
+| Chave dos avisos | `/var/lib/foke/avisos.json`, criada sozinha. Não apague: todos teriam que ativar os avisos de novo |
 | Porta | `/etc/foke.env` (a primeira livre a partir da 3010, só dentro da máquina) |
 | Serviço | `foke` no systemd, com um usuário só dele; volta sozinho se cair ou a VPS reiniciar |
 | Backup | `/var/backups/foke`, todo dia às 04:20 e antes de cada atualização; ficam os 14 últimos, sem as fotos |

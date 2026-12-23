@@ -1,20 +1,23 @@
 import { useState } from 'react'
 import { CORES } from '../../shared/loja.js'
-import { abrirSala, entrarNaSala, lerCodigo } from '../api.js'
+import { abrirSala, entrarNaSala, lerCodigo, mexerNoBoneco } from '../api.js'
+import { Avisos } from '../Avisos.jsx'
 import { Retrato } from '../Boneco.jsx'
 import { Dias } from '../Dias.jsx'
 import { Fogo } from '../Fogo.jsx'
 import { Icone } from '../icones.jsx'
+import { Camarim } from './Camarim.jsx'
 import { listar, Moldura, useConvite } from './Moldura.jsx'
 
 /** Perfil inicial: quem eu sou, minhas salas e como abrir ou entrar em outra. */
-export function Inicio({ conta, codigo, ir, atualizar, sair }) {
+export function Inicio({ conta, mudarConta, codigo, ir, atualizar, sair }) {
   const convite = useConvite(codigo)
   const { sala, usadas, cheia } = convite
   const [escolhida, setEscolhida] = useState('ferrugem')
   const [digitado, setDigitado] = useState('')
   const [erro, setErro] = useState('')
   const [ocupado, setOcupado] = useState(false)
+  const [camarim, setCamarim] = useState(false)
   const cor = usadas.includes(escolhida) ? Object.keys(CORES).find((c) => !usadas.includes(c)) ?? escolhida : escolhida
 
   async function enviar(ev) {
@@ -37,7 +40,7 @@ export function Inicio({ conta, codigo, ir, atualizar, sair }) {
   const topo = !codigo && (
     <section className="eu">
       <div className="quem">
-        <Retrato tam={104} visual={conta.visual} />
+        <button className="trocar-boneco" onClick={() => setCamarim(true)} aria-label="Mudar o boneco e abrir a loja"><Retrato tam={104} visual={conta.visual} /></button>
         <div>
           <h1>@{conta.usuario}</h1>
           <p className="saldo"><b>{conta.pontos}</b> moedas</p>
@@ -58,6 +61,8 @@ export function Inicio({ conta, codigo, ir, atualizar, sair }) {
           ))}
         </ul>
       )}
+      <Avisos />
+      {camarim && <Camarim eu={{ ...conta, nome: conta.usuario }} abaInicial="corpo" agir={async (acao, dados) => mudarConta(await mexerNoBoneco(acao, dados))} fechar={() => setCamarim(false)} />}
     </section>
   )
 

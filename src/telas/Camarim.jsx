@@ -10,7 +10,7 @@ const ABAS = [['chama', 'Chama'], ['corpo', 'Corpo'], ['olhos', 'Olhos'], ['boca
 const QUADRO = { pescoco: '4 14 112 124', corpo: '4 10 112 128', rosto: '10 12 100 94', cabeca: '4 -34 112 118' }
 const ROSTINHO = '18 12 84 69'
 
-/** Perfil e loja na mesma folha: a capa mostra o boneco com o que está sendo provado. */
+/** Perfil e loja na mesma folha: a capa mostra o boneco com o que está sendo provado. Fora de uma sala não há cor da chama, recado nem rodapé. */
 export function Camarim({ eu, abaInicial, ocupadas, agir, fechar, convidar, sair, inicio, Recado }) {
   const ref = useRef()
   const [aba, setAba] = useState(abaInicial)
@@ -46,13 +46,13 @@ export function Camarim({ eu, abaInicial, ocupadas, agir, fechar, convidar, sair
       <div className="ficha">
         <div>
           <h2>{eu.nome}</h2>
-          <Recado key={eu.recado} valor={eu.recado} salvar={(texto) => fazer('recado', { texto })} />
+          {Recado && <Recado key={eu.recado} valor={eu.recado} salvar={(texto) => fazer('recado', { texto })} />}
         </div>
         <p className="saldo"><b>{eu.pontos}</b> moedas</p>
       </div>
 
       <div className="abas">
-        {ABAS.map(([k, n]) => <button key={k} aria-pressed={aba === k} onClick={(e) => { e.currentTarget.scrollIntoView({ inline: 'center', block: 'nearest' }); setAba(k); setProva(null); setErro('') }}>{n}</button>)}
+        {ABAS.filter(([k]) => ocupadas || k !== 'chama').map(([k, n]) => <button key={k} aria-pressed={aba === k} onClick={(e) => { e.currentTarget.scrollIntoView({ inline: 'center', block: 'nearest' }); setAba(k); setProva(null); setErro('') }}>{n}</button>)}
       </div>
 
       <div key={aba} className={'vitrine v-' + aba}>
@@ -92,11 +92,11 @@ export function Camarim({ eu, abaInicial, ocupadas, agir, fechar, convidar, sair
           {item && <button className="botao" disabled={falta > 0 || ocupado} onClick={() => fazer('comprar', { item: prova })}>{falta > 0 ? `Faltam ${falta} moedas` : `Comprar por ${item.preco}`}</button>}
         </div>
       )}
-      <div className="rodape">
+      {sair && <div className="rodape">
         {convidar && <button onClick={() => { ref.current.close(); convidar() }}><Icone nome="convidar" tam={20} />Convidar</button>}
         <button onClick={inicio}><Icone nome="casa" tam={20} />Minhas salas</button>
         <button onClick={sair}><Icone nome="sair" tam={20} />Sair da sala</button>
-      </div>
+      </div>}
     </dialog>
   )
 }

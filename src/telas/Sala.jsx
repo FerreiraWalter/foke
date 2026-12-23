@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CORES } from '../../shared/loja.js'
 import { agir as pedir, verSala } from '../api.js'
+import { ConviteAvisos } from '../Avisos.jsx'
 import { Boneco, Retrato } from '../Boneco.jsx'
 import { Editar } from '../Editar.jsx'
 import { Fogo, LUGARES_NA_RODA } from '../Fogo.jsx'
@@ -36,7 +37,7 @@ function Semana({ sala, fizeram }) {
   )
 }
 
-export function Sala({ codigo, eu: credencial, ir, esquecer }) {
+export function Sala({ codigo, eu: credencial, ir, esquecer, pedido, atendido }) {
   const [sala, setSala] = useState(null)
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
@@ -48,33 +49,51 @@ export function Sala({ codigo, eu: credencial, ir, esquecer }) {
   const chamadosAntes = useRef(null)
 
   useEffect(() => {
-    const es = new EventSource(`/api/salas/${codigo}/ao-vivo`)
-    es.onmessage = (e) => { setSala(JSON.parse(e.data)); setErro('') }
     const buscar = () => verSala(codigo).then(setSala).catch((e) => setErro(e.message))
-    es.onerror = buscar
+    // só ouve com a sala na tela: fora dela, o servidor manda aviso no celular
+    let es
+    const ouvir = () => {
+      es = new EventSource(`/api/salas/${codigo}/ao-vivo`)
+      es.onmessage = (e) => { setSala(JSON.parse(e.data)); setErro('') }
+      es.onerror = buscar
+    }
+    if (document.visibilityState === 'visible') ouvir()
+    else buscar()
     // vira o dia sozinho e atualiza quando a pessoa volta pra aba
     const relogio = setInterval(buscar, 60000)
-    const voltou = () => document.visibilityState === 'visible' && buscar()
+    const voltou = () => { es?.close(); if (document.visibilityState === 'visible') ouvir() }
     document.addEventListener('visibilitychange', voltou)
-    return () => { es.close(); clearInterval(relogio); document.removeEventListener('visibilitychange', voltou) }
+    return () => { es?.close(); clearInterval(relogio); document.removeEventListener('visibilitychange', voltou) }
   }, [codigo])
 
   const eu = sala?.pessoas.find((p) => p.id === credencial.id)
   const acesso = useMemo(() => ({ codigo, id: credencial.id, chave: credencial.chave }), [codigo, credencial.id, credencial.chave])
 
+  const tremer = () => {
+    if (calmo()) return
+    refJanela.current?.animate(
+      [0, -9, 8, -7, 9, -5, 6, -3, 0].map((x, i) => ({ transform: `translate(${x}px, ${i % 2 ? 4 : -3}px)` })),
+      { duration: 550 },
+    )
+    navigator.vibrate?.([80, 40, 80])
+  }
   // chamaram minha atenção: a janela treme, como tem que ser
   const nChamados = eu?.chamados.length
   useEffect(() => {
     if (nChamados === undefined) return
-    if (chamadosAntes.current !== null && nChamados > chamadosAntes.current && !calmo()) {
-      refJanela.current?.animate(
-        [0, -9, 8, -7, 9, -5, 6, -3, 0].map((x, i) => ({ transform: `translate(${x}px, ${i % 2 ? 4 : -3}px)` })),
-        { duration: 550 },
-      )
-      navigator.vibrate?.([80, 40, 80])
-    }
+    if (chamadosAntes.current !== null && nChamados > chamadosAntes.current) tremer()
     chamadosAntes.current = nChamados
   }, [nChamados])
+
+  // chegou tocando num aviso: treme, ou abre a foto que ele pedia
+  const pronta = !!eu
+  useEffect(() => {
+    if (!pronta || !pedido) return
+    if (pedido.chamou) tremer()
+    else if (pedido.foto && !eu.fotoDoDia) setFolha({ quem: eu.id, i: 'dia', editar: true })
+    else if (pedido.ver && eu.fotoDoDia) setFolha({ quem: pedido.ver, i: 'dia' })
+    atendido()
+  }, [pronta, pedido])
 
   // a sala acabou de ganhar uma lenha
   const nLenha = sala?.lenha.tem
@@ -137,7 +156,7 @@ export function Sala({ codigo, eu: credencial, ir, esquecer }) {
     if (ganhou > 0) setAviso(`+${ganhou} moedas`)
   }
   const fotoDoDia = (
-    <FotoDoDia sala={sala} eu={eu} convidar={convidar} trancada={() => setAviso('Mande a sua para ver.')}
+    <FotoDoDia sala={sala} eu={eu} convidar={convidar} pedir={(para) => tentar('pedir', { para })} trancada={() => setAviso('Mande a sua para ver.')}
       mandar={() => setFolha({ quem: eu.id, i: 'dia', editar: true })} ver={(quem) => setFolha({ quem, i: 'dia' })} />
   )
   const naRoda = LUGARES_NA_RODA.reduce((r, lugar, i) => { r[lugar] = sala.pessoas[i]; return r }, Array(5).fill(null))
@@ -180,6 +199,7 @@ export function Sala({ codigo, eu: credencial, ir, esquecer }) {
             <Tarefas picks={eu.picks} mudar={(i, done) => tentar('queimar', { i, done })} mostrar={(i) => setFolha({ quem: eu.id, i, editar: true })} ver={(i) => setFolha({ quem: eu.id, i })} refFogo={refFogo} lugar={sala.pessoas.indexOf(eu)} />
             <button className="link" onClick={() => setTrocando(true)}>Editar atividades</button>
             {fotoDoDia}
+            <ConviteAvisos />
           </>
         )}
       </section>

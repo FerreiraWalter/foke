@@ -4,12 +4,14 @@ import { join } from 'node:path'
 import { BOCAS, CORES, ITENS, LUGARES, OLHOS, PONTOS } from '../shared/loja.js'
 import { temaDe } from '../shared/fotos.js'
 import { placarDe } from '../shared/placar.js'
+import { depois, desligar, ligar, mandarTeste, pontual, quer, retrato, TIPOS } from './avisos.js'
 import { abrirSessao, conferirSenha, criarConta, Erro, fecharSessao, ipDe, lerConta, quemE, salvarContas, todasAsContas } from './contas.js'
+import { hojeEm, lerDias, queimadas, voltar } from './dias.js'
+import { chavePublica } from './push.js'
 
 const MAX_PESSOAS = 5
 const MAX_SALAS = 20 // por conta
 const PICKS = 3
-const DIAS_POR_LENHA = 7
 const FOTO_MAX = 1_000_000 // bytes, depois que o aparelho já reduziu
 // sem 0/O e 1/I/L, que confundem na hora de ditar
 const LETRAS = 'ABCDEFGHJKMNPQRSTUVWXYZ'
@@ -24,14 +26,6 @@ function salvar() {
   mkdirSync(DIR, { recursive: true })
   writeFileSync(ARQ + '.tmp', JSON.stringify(Object.fromEntries(salas)))
   renameSync(ARQ + '.tmp', ARQ)
-}
-
-// ---------- datas, sempre no fuso de quem abriu a sala ----------
-const hojeEm = (tz) => new Date().toLocaleDateString('en-CA', { timeZone: tz })
-const voltar = (data, n) => {
-  const d = new Date(data + 'T12:00:00Z')
-  d.setUTCDate(d.getUTCDate() - n)
-  return d.toISOString().slice(0, 10)
 }
 
 // ---------- provas: foto ou texto de uma atividade feita, só até o fim do dia ----------
@@ -84,6 +78,7 @@ export function faxina() {
         if (!pick.prova) continue
         if (data < hoje) { largarProva(pick); mudou = true } else if (pick.prova.foto) emUso.add(pick.prova.foto)
       }
+      if (data < hoje && dia.avisados) { delete dia.avisados; mudou = true }
       if (!dia.foto) continue
       if (data < hoje) { delete dia.foto; mudou = true } else for (const f of Object.values(dia.foto.fotos)) emUso.add(f.foto)
     }
@@ -94,7 +89,6 @@ export function faxina() {
 
 // ---------- regras ----------
 const diaDe = (sala, data) => (sala.dias[data] ??= { fogo: {}, chamados: {}, visitas: [], aceso: false })
-const queimadas = (e) => (e ? e.picks.filter((p) => p.done).length : 0)
 
 // O dia acende quando cada pessoa da roda queimou pelo menos uma.
 // Quem senta depois do fogo aceso não apaga o que já estava valendo.
@@ -197,25 +191,6 @@ function migrar() {
   if (mudou) { salvar(); salvarContas() }
 }
 
-/**
- * Lê a história da sala do começo até hoje. A cada 7 dias acesos entra uma lenha;
- * um dia que terminou sem acender queima uma e a sequência continua de onde estava.
- * Nada disso fica gravado: sai sempre dos dias, então desfazer uma tarefa desfaz tudo certo.
- */
-function lerDias(sala, hoje) {
-  let seguidos = 0, acesos = 0, lenha = 0
-  const salvos = new Set()
-  for (let d = sala.criada; d <= hoje; d = voltar(d, -1)) {
-    if (sala.dias[d]?.aceso) {
-      seguidos++
-      if (++acesos % DIAS_POR_LENHA === 0) lenha++
-    } else if (d < hoje) {
-      if (seguidos && lenha) { lenha--; salvos.add(d) } else seguidos = 0
-    }
-  }
-  return { seguidos, lenha, parte: acesos % DIAS_POR_LENHA, salvos }
-}
-
 function verSala(sala) {
   const hoje = hojeEm(sala.tz)
   const dia = sala.dias[hoje]
@@ -251,6 +226,7 @@ function verSala(sala) {
       picks: dia?.fogo[p.id]?.picks.map(({ prova, ...x }) => ({ ...x, prova: prova ? { id: prova.id, foto: !!prova.foto } : null })) ?? null,
       fotoDoDia: dia?.foto?.fotos[p.id] ? { id: dia.foto.fotos[p.id].id, fogos: dia.foto.fotos[p.id].fogos } : null,
       chamados: dia?.chamados[p.id] ?? [],
+      pedidos: dia?.foto?.pedidos?.[p.id] ?? [],
       visual: dono(p).visual,
       recado: p.recado,
       pontos: dono(p).pontos,
@@ -274,9 +250,12 @@ function avisarTodas(sala) {
     if (s && (s === sala || s.pessoas.some((p) => contas.has(p.conta)))) avisar(s)
   }
 }
+/** O app solta o ao vivo quando sai da frente: quem está ouvindo está com a sala na tela. */
+const olhando = (sala) => (p) => [...(ouvintes.get(sala.codigo) ?? [])].some((res) => res.foke === p.conta)
 function ouvir(req, res, sala) {
   res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' })
   res.write(`data: ${JSON.stringify(verSala(sala))}\n\n`)
+  res.foke = quemE(req)?.chave
   const grupo = ouvintes.get(sala.codigo) ?? new Set()
   ouvintes.set(sala.codigo, grupo.add(res))
   const pulso = setInterval(() => res.write(': oi\n\n'), 25000)
@@ -318,6 +297,22 @@ function limparVisual(v, tem) {
   return limpo
 }
 
+/** Vestir e comprar. `d` é onde o boneco mora: a conta, ou a pessoa da sala que ainda não tem uma. */
+const boneco = {
+  visual(d, { visual }) {
+    d.visual = limparVisual(visual, d.tem)
+  },
+  comprar(d, { item }) {
+    if (typeof item !== 'string' || !Object.hasOwn(ITENS, item)) throw new Erro(400, 'Esse item não está na loja.')
+    if (d.tem.includes(item)) throw new Erro(409, 'Você já tem esse item.')
+    const { preco, lugar } = ITENS[item]
+    if (d.pontos < preco) throw new Erro(409, `Faltam ${preco - d.pontos} moedas para levar esse.`)
+    d.pontos -= preco
+    d.tem.push(item)
+    d.visual = { ...d.visual, [lugar]: item }
+  },
+}
+
 function novaPessoa(sala, conta, { cor }) {
   if ([...salas.values()].filter((s) => s.pessoas.some(naConta(conta.chave))).length >= MAX_SALAS) throw new Erro(409, `Você já está em ${MAX_SALAS} salas. Saia de uma antes.`)
   if (typeof cor !== 'string' || !Object.hasOwn(CORES, cor)) throw new Erro(400, 'Escolha uma cor para o seu fogo.')
@@ -336,7 +331,7 @@ function novaPessoa(sala, conta, { cor }) {
 const naConta = (chave) => (p) => p.conta === chave
 
 function verConta(chave) {
-  const { usuario, visual, pontos, feitos = {} } = lerConta(chave)
+  const { usuario, visual, pontos, tem, feitos = {} } = lerConta(chave)
   const minhas = []
   for (const sala of salas.values()) {
     const eu = sala.pessoas.find(naConta(chave))
@@ -353,7 +348,7 @@ function verConta(chave) {
       pessoas: sala.pessoas.filter((p) => p !== eu).map((p) => p.nome),
     })
   }
-  return { usuario, visual, pontos, feitos, salas: minhas }
+  return { usuario, visual, pontos, tem, feitos, salas: minhas }
 }
 
 /** Salas de antes do login: o aparelho mostra a chave que tinha e a pessoa passa a ser da conta. */
@@ -378,9 +373,17 @@ async function rotaConta(req, res, acao) {
   if (req.method !== 'POST') throw new Erro(405, 'Não existe.')
   const corpo = await lerCorpo(req)
   if (acao === 'sair') {
+    if (conta && typeof corpo.aparelho === 'string') desligar(corpo.aparelho)
     fecharSessao(req, res)
     salvarContas()
     return responder(res, 200, { conta: null })
+  }
+  if (Object.hasOwn(boneco, acao ?? '')) { // do perfil, sem sala
+    const { chave } = exigirConta(req)
+    boneco[acao](lerConta(chave), corpo)
+    salvarContas()
+    for (const codigo of ouvintes.keys()) if (salas.get(codigo)?.pessoas.some(naConta(chave))) avisar(salas.get(codigo))
+    return responder(res, 200, { conta: verConta(chave) })
   }
   if (acao !== 'criar' && acao !== 'entrar') throw new Erro(404, 'Não existe.')
   const chave = acao === 'criar' ? await criarConta(corpo, { visual: limparVisual(corpo.visual, []), pontos: PONTOS.inicio, tem: [] }, ipDe(req)) : await conferirSenha(corpo, ipDe(req))
@@ -393,6 +396,28 @@ function exigirConta(req) {
   const conta = quemE(req)
   if (!conta) throw new Erro(401, 'Entre na sua conta primeiro.')
   return conta
+}
+
+// ---------- avisos no celular ----------
+async function rotaAvisos(req, res, acao) {
+  const { chave } = exigirConta(req)
+  const c = lerConta(chave)
+  const ver = () => ({ chave: chavePublica, avisar: Object.fromEntries(TIPOS.map((t) => [t, quer(c, t)])) })
+  if (req.method === 'GET' && !acao) return responder(res, 200, ver())
+  if (req.method !== 'POST') throw new Erro(405, 'Não existe.')
+  const corpo = await lerCorpo(req)
+  if (acao === 'ligar') {
+    const aparelho = ligar(chave, corpo.aparelho)
+    if (!aparelho) throw new Erro(400, 'Este navegador não recebe avisos.')
+    if (corpo.novo) mandarTeste(aparelho)
+  } else if (acao === 'desligar') {
+    if (typeof corpo.aparelho === 'string') desligar(corpo.aparelho)
+  } else if (acao === 'escolher') {
+    if (!TIPOS.includes(corpo.tipo)) throw new Erro(400, 'Esse aviso não existe.')
+    c.avisar = { ...c.avisar, [corpo.tipo]: !!corpo.sim }
+  } else throw new Erro(404, 'Não existe.')
+  salvarContas()
+  responder(res, 200, ver())
 }
 
 function novoCodigo() {
@@ -468,6 +493,15 @@ const acoes = {
     f.fogos = f.fogos.filter((id) => id !== eu.id)
     if (sim) f.fogos.push(eu.id)
   },
+  // pede a foto de quem ainda não mandou; só quem já mandou a sua
+  pedir(sala, dia, eu, { para }) {
+    if (!dia.foto?.fotos[eu.id]) throw new Erro(403, 'Mande a sua foto primeiro.')
+    const alvo = sala.pessoas.find((p) => p.id === para)
+    if (!alvo || alvo === eu) throw new Erro(400, 'Essa pessoa não está na roda.')
+    if (dia.foto.fotos[alvo.id]) throw new Erro(409, `${alvo.nome} já mandou.`)
+    const lista = ((dia.foto.pedidos ??= {})[alvo.id] ??= [])
+    if (!lista.includes(eu.id)) lista.push(eu.id)
+  },
   chamar(sala, dia, eu, { para }) {
     const alvo = sala.pessoas.find((p) => p.id === para)
     if (!alvo || alvo === eu) throw new Erro(400, 'Essa pessoa não está na roda.')
@@ -496,20 +530,8 @@ const acoes = {
   recado(sala, dia, eu, corpo) {
     eu.recado = texto(corpo.texto, 40)
   },
-  visual(sala, dia, eu, { visual }) {
-    const d = dono(eu)
-    d.visual = limparVisual(visual, d.tem)
-  },
-  comprar(sala, dia, eu, { item }) {
-    if (typeof item !== 'string' || !Object.hasOwn(ITENS, item)) throw new Erro(400, 'Esse item não está na loja.')
-    const d = dono(eu)
-    if (d.tem.includes(item)) throw new Erro(409, 'Você já tem esse item.')
-    const { preco, lugar } = ITENS[item]
-    if (d.pontos < preco) throw new Erro(409, `Faltam ${preco - d.pontos} moedas para levar esse.`)
-    d.pontos -= preco
-    d.tem.push(item)
-    d.visual = { ...d.visual, [lugar]: item }
-  },
+  visual: (sala, dia, eu, corpo) => boneco.visual(dono(eu), corpo),
+  comprar: (sala, dia, eu, corpo) => boneco.comprar(dono(eu), corpo),
 }
 
 export async function api(req, res, next) {
@@ -518,6 +540,7 @@ export async function api(req, res, next) {
   try {
     const [, , raiz, codigo, acao] = url.pathname.split('/')
     if (raiz === 'conta') return await rotaConta(req, res, codigo)
+    if (raiz === 'avisos') return await rotaAvisos(req, res, codigo)
     if (raiz !== 'salas') throw new Erro(404, 'Não existe.')
 
     if (!codigo && req.method === 'POST') {
@@ -547,6 +570,7 @@ export async function api(req, res, next) {
       if (jaEstou) return responder(res, 200, { id: jaEstou.id, chave: jaEstou.chave, sala: verSala(sala) })
       const eu = novaPessoa(sala, conta, corpo)
       if (dia.aceso) dia.visitas.push(eu.id)
+      depois('entrar', sala, dia, eu, corpo, null, olhando(sala))
       salvar(); avisar(sala)
       return responder(res, 201, { id: eu.id, chave: eu.chave, sala: verSala(sala) })
     }
@@ -563,7 +587,9 @@ export async function api(req, res, next) {
       const foto = prova.foto && 'data:image/jpeg;base64,' + readFileSync(join(FOTOS, prova.foto), 'base64')
       return responder(res, 200, { texto: prova.texto, foto })
     }
+    const antes = retrato(sala, dia)
     acoes[acao](sala, dia, eu, corpo)
+    depois(acao, sala, dia, eu, corpo, antes, olhando(sala))
     if (!sala.pessoas.length) salas.delete(sala.codigo)
     salvar(); salvarContas(); avisarTodas(sala)
     responder(res, 200, verSala(sala))
@@ -577,5 +603,5 @@ migrar()
 faxina()
 // o Vite recarrega este arquivo em desenvolvimento: só a versão mais nova pode varrer e gravar
 clearInterval(globalThis.fokeFaxina)
-globalThis.fokeFaxina = setInterval(faxina, 60_000)
+globalThis.fokeFaxina = setInterval(() => { faxina(); pontual(salas.values()) }, 60_000)
 globalThis.fokeFaxina.unref()

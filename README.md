@@ -8,6 +8,7 @@ React + Vite na tela e um servidor Node sem dependências. Os dados ficam em arq
 npm install
 npm run dev      # http://localhost:5173
 npm run build && npm start
+npm test         # avisos no celular
 ```
 
 Para publicar na VPS: [deploy/LEIA.md](deploy/LEIA.md).
