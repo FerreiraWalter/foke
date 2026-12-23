@@ -1,0 +1,15 @@
+# FOKE
+foke.rumoapp.site {
+	# o ao vivo da sala não pode ser comprimido, senão as novidades chegam atrasadas
+	@comprime not path */ao-vivo
+	encode @comprime zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	request_body {
+		max_size 2MB
+	}
+	reverse_proxy 127.0.0.1:3010
+}

@@ -1,0 +1,492 @@
+import { randomBytes, randomInt } from 'node:crypto'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { BOCAS, CORES, ITENS, LUGARES, OLHOS, PONTOS } from '../shared/loja.js'
+import { temaDe } from '../shared/fotos.js'
+import { placarDe } from '../shared/placar.js'
+import { abrirSessao, conferirSenha, criarConta, Erro, fecharSessao, ipDe, lerConta, quemE, salvarContas } from './contas.js'
+
+const MAX_PESSOAS = 5
+const MAX_SALAS = 20 // por conta
+const PICKS = 3
+const DIAS_POR_LENHA = 7
+const FOTO_MAX = 1_000_000 // bytes, depois que o aparelho já reduziu
+// sem 0/O e 1/I/L, que confundem na hora de ditar
+const LETRAS = 'ABCDEFGHJKMNPQRSTUVWXYZ'
+const NUMEROS = '23456789'
+
+// ---------- armazenamento: um JSON em disco ----------
+const DIR = process.env.FOKE_DATA || join(process.cwd(), 'data')
+const ARQ = join(DIR, 'salas.json')
+const salas = new Map(existsSync(ARQ) ? Object.entries(JSON.parse(readFileSync(ARQ, 'utf8'))) : [])
+
+function salvar() {
+  mkdirSync(DIR, { recursive: true })
+  writeFileSync(ARQ + '.tmp', JSON.stringify(Object.fromEntries(salas)))
+  renameSync(ARQ + '.tmp', ARQ)
+}
+
+// ---------- datas, sempre no fuso de quem abriu a sala ----------
+const hojeEm = (tz) => new Date().toLocaleDateString('en-CA', { timeZone: tz })
+const voltar = (data, n) => {
+  const d = new Date(data + 'T12:00:00Z')
+  d.setUTCDate(d.getUTCDate() - n)
+  return d.toISOString().slice(0, 10)
+}
+
+// ---------- provas: foto ou texto de uma atividade feita, só até o fim do dia ----------
+const FOTOS = join(DIR, 'provas')
+function lerFoto(dado) {
+  const [, b64] = /^data:image\/jpeg;base64,([A-Za-z0-9+/]+=*)$/.exec(dado) ?? []
+  const bytes = Buffer.from(b64 ?? '', 'base64')
+  if (bytes.length < 4 || bytes.readUIntBE(0, 3) !== 0xffd8ff) throw new Erro(400, 'Não deu para ler essa foto. Tente outra.')
+  if (bytes.length > FOTO_MAX) throw new Erro(413, 'Essa foto é grande demais.')
+  return bytes
+}
+function gravarFoto(bytes) {
+  const nome = randomBytes(12).toString('hex') + '.jpg'
+  mkdirSync(FOTOS, { recursive: true })
+  writeFileSync(join(FOTOS, nome), bytes)
+  return nome
+}
+function largarProva(pick) {
+  if (pick.prova?.foto) rmSync(join(FOTOS, pick.prova.foto), { force: true })
+  delete pick.prova
+}
+const picksDe = (dia) => Object.values(dia.fogo).flatMap((e) => e.picks)
+
+// ---------- foto do dia: a mesma para a sala toda; só vê as outras quem mandou a sua ----------
+// dia.foto = { tema, fotos: { pessoa: { id, foto, fogos } }, pagos, bonus }
+function largarFotoDoDia(dia, id) {
+  const f = dia.foto?.fotos[id]
+  if (!f) return
+  rmSync(join(FOTOS, f.foto), { force: true })
+  delete dia.foto.fotos[id]
+}
+function pagarFotos(sala, dia) {
+  if (!dia.foto) return
+  const { fotos, pagos, bonus } = dia.foto
+  const todos = sala.pessoas.length > 1 && sala.pessoas.every((p) => fotos[p.id])
+  for (const p of sala.pessoas) {
+    if (fotos[p.id] && !pagos.includes(p.id)) { p.pontos += PONTOS.fotoDoDia; pagos.push(p.id) }
+    if (todos && !bonus.includes(p.id)) { p.pontos += PONTOS.fotoDeTodos; bonus.push(p.id) }
+  }
+}
+
+/** Apaga o que é de dias passados e qualquer arquivo que ficou sem dono. */
+export function faxina() {
+  let mudou = false
+  const emUso = new Set()
+  for (const sala of salas.values()) {
+    const hoje = hojeEm(sala.tz)
+    for (const [data, dia] of Object.entries(sala.dias)) {
+      for (const pick of picksDe(dia)) {
+        if (!pick.prova) continue
+        if (data < hoje) { largarProva(pick); mudou = true } else if (pick.prova.foto) emUso.add(pick.prova.foto)
+      }
+      if (!dia.foto) continue
+      if (data < hoje) { delete dia.foto; mudou = true } else for (const f of Object.values(dia.foto.fotos)) emUso.add(f.foto)
+    }
+  }
+  if (existsSync(FOTOS)) for (const f of readdirSync(FOTOS)) if (!emUso.has(f)) rmSync(join(FOTOS, f), { force: true })
+  if (mudou) salvar()
+}
+
+// ---------- regras ----------
+const diaDe = (sala, data) => (sala.dias[data] ??= { fogo: {}, chamados: {}, visitas: [], pagos: {}, bonus: [], aceso: false })
+const queimadas = (e) => (e ? e.picks.filter((p) => p.done).length : 0)
+
+// O dia acende quando cada pessoa da roda queimou pelo menos uma.
+// Quem senta depois do fogo aceso não apaga o que já estava valendo.
+function conferir(sala, dia) {
+  const contam = sala.pessoas.filter((p) => !dia.visitas.includes(p.id))
+  dia.aceso = contam.length > 0 && contam.every((p) => queimadas(dia.fogo[p.id]) > 0)
+}
+
+// Cada atividade paga uma vez por dia, mesmo que a pessoa desmarque e marque de novo.
+function pagar(sala, dia) {
+  for (const p of sala.pessoas) {
+    const n = queimadas(dia.fogo[p.id])
+    const jaPago = dia.pagos[p.id] ?? 0
+    if (n > jaPago) {
+      p.pontos += (n - jaPago) * PONTOS.porAtividade
+      dia.pagos[p.id] = n
+    }
+    if (dia.aceso && n > 0 && !dia.bonus.includes(p.id)) {
+      p.pontos += PONTOS.fogoAceso
+      dia.bonus.push(p.id)
+    }
+  }
+}
+
+/**
+ * Lê a história da sala do começo até hoje. A cada 7 dias acesos entra uma lenha;
+ * um dia que terminou sem acender queima uma e a sequência continua de onde estava.
+ * Nada disso fica gravado: sai sempre dos dias, então desfazer uma tarefa desfaz tudo certo.
+ */
+function lerDias(sala, hoje) {
+  let seguidos = 0, acesos = 0, lenha = 0
+  const salvos = new Set()
+  for (let d = sala.criada; d <= hoje; d = voltar(d, -1)) {
+    if (sala.dias[d]?.aceso) {
+      seguidos++
+      if (++acesos % DIAS_POR_LENHA === 0) lenha++
+    } else if (d < hoje) {
+      if (seguidos && lenha) { lenha--; salvos.add(d) } else seguidos = 0
+    }
+  }
+  return { seguidos, lenha, parte: acesos % DIAS_POR_LENHA, salvos }
+}
+
+function verSala(sala) {
+  const hoje = hojeEm(sala.tz)
+  const dia = sala.dias[hoje]
+  const { seguidos, lenha, parte, salvos } = lerDias(sala, hoje)
+  const historico = []
+  for (let i = 1; i <= 14; i++) {
+    const data = voltar(hoje, i)
+    if (data < sala.criada) break
+    const d = sala.dias[data]
+    historico.push({
+      data,
+      aceso: !!d?.aceso,
+      salvo: salvos.has(data),
+      chamas: d ? Object.values(d.fogo).map((e) => ({ cor: e.cor, n: queimadas(e) })) : [],
+    })
+  }
+  return {
+    codigo: sala.codigo,
+    nome: sala.nome ?? '',
+    hoje,
+    aceso: !!dia?.aceso,
+    sequencia: seguidos,
+    lenha: { tem: lenha, parte, salvouOntem: salvos.has(voltar(hoje, 1)) },
+    historico,
+    tema: dia?.foto?.tema ?? temaDe(sala.codigo, hoje),
+    placar: placarDe(sala, hoje),
+    pessoas: sala.pessoas.map((p) => ({
+      id: p.id,
+      nome: p.nome,
+      cor: p.cor,
+      ultimas: p.ultimas ?? null,
+      // daqui sai só que existe uma prova; o conteúdo é pedido à parte, por quem é da sala
+      picks: dia?.fogo[p.id]?.picks.map(({ prova, ...x }) => ({ ...x, prova: prova ? { id: prova.id, foto: !!prova.foto } : null })) ?? null,
+      fotoDoDia: dia?.foto?.fotos[p.id] ? { id: dia.foto.fotos[p.id].id, fogos: dia.foto.fotos[p.id].fogos } : null,
+      chamados: dia?.chamados[p.id] ?? [],
+      visual: p.visual,
+      recado: p.recado,
+      pontos: p.pontos,
+      tem: p.tem,
+    })),
+  }
+}
+
+// ---------- tempo real ----------
+const ouvintes = new Map()
+function avisar(sala) {
+  const msg = `data: ${JSON.stringify(verSala(sala))}\n\n`
+  for (const res of ouvintes.get(sala.codigo) ?? []) res.write(msg)
+}
+function ouvir(req, res, sala) {
+  res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' })
+  res.write(`data: ${JSON.stringify(verSala(sala))}\n\n`)
+  const grupo = ouvintes.get(sala.codigo) ?? new Set()
+  ouvintes.set(sala.codigo, grupo.add(res))
+  const pulso = setInterval(() => res.write(': oi\n\n'), 25000)
+  req.on('close', () => {
+    clearInterval(pulso)
+    grupo.delete(res)
+    if (!grupo.size) ouvintes.delete(sala.codigo)
+  })
+}
+
+// ---------- http ----------
+const responder = (res, status, corpo) => {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
+  res.end(JSON.stringify(corpo))
+}
+async function lerCorpo(req, max = 8192) {
+  const partes = []
+  let total = 0
+  for await (const p of req) {
+    total += p.length
+    if (total > max) throw new Erro(413, 'Mensagem grande demais.')
+    partes.push(p)
+  }
+  try {
+    const v = JSON.parse(Buffer.concat(partes).toString('utf8') || '{}')
+    if (v && typeof v === 'object') return v
+  } catch { /* cai no erro abaixo */ }
+  throw new Erro(400, 'Não deu para ler o pedido.')
+}
+
+const texto = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '')
+
+function limparVisual(v, tem) {
+  const limpo = {
+    olhos: OLHOS.includes(v?.olhos) ? v.olhos : OLHOS[0],
+    boca: BOCAS.includes(v?.boca) ? v.boca : BOCAS[0],
+  }
+  for (const l of LUGARES) limpo[l] = tem.includes(v?.[l]) && ITENS[v[l]]?.lugar === l ? v[l] : null
+  return limpo
+}
+
+function novaPessoa(sala, conta, { cor }) {
+  if ([...salas.values()].filter((s) => s.pessoas.some(naConta(conta.chave))).length >= MAX_SALAS) throw new Erro(409, `Você já está em ${MAX_SALAS} salas. Saia de uma antes.`)
+  if (typeof cor !== 'string' || !Object.hasOwn(CORES, cor)) throw new Erro(400, 'Escolha uma cor para o seu fogo.')
+  if (sala.pessoas.length >= MAX_PESSOAS) throw new Erro(409, 'Essa roda já tem 5 pessoas.')
+  if (sala.pessoas.some((p) => p.cor === cor)) throw new Erro(409, 'Alguém acabou de pegar essa cor. Escolha outra.')
+  const pessoa = {
+    id: randomBytes(6).toString('hex'),
+    chave: randomBytes(18).toString('base64url'),
+    conta: conta.chave, nome: conta.usuario, cor, recado: '', pontos: PONTOS.inicio, tem: [], visual: limparVisual(conta.visual, []),
+  }
+  sala.pessoas.push(pessoa)
+  return pessoa
+}
+
+// ---------- contas ----------
+const naConta = (chave) => (p) => p.conta === chave
+
+function verConta(chave) {
+  const { usuario, visual } = lerConta(chave)
+  const minhas = []
+  for (const sala of salas.values()) {
+    const eu = sala.pessoas.find(naConta(chave))
+    if (!eu) continue
+    const hoje = hojeEm(sala.tz)
+    const dia = sala.dias[hoje]
+    minhas.push({
+      codigo: sala.codigo,
+      nome: sala.nome ?? '',
+      id: eu.id,
+      chave: eu.chave,
+      sequencia: lerDias(sala, hoje).seguidos,
+      chamas: sala.pessoas.map((p) => ({ cor: p.cor, n: queimadas(dia?.fogo[p.id]) })),
+      pessoas: sala.pessoas.filter((p) => p !== eu).map((p) => p.nome),
+    })
+  }
+  return { usuario, visual, salas: minhas }
+}
+
+/** Salas de antes do login: o aparelho mostra a chave que tinha e a pessoa passa a ser da conta. */
+function juntarSalas(chave, antigas) {
+  let mudou = false, itens = -1
+  for (const a of Array.isArray(antigas) ? antigas.slice(0, 50) : []) {
+    const sala = salas.get(a?.codigo)
+    const p = sala?.pessoas.find((x) => x.id === a.id && x.chave === a.chave)
+    if (!p || p.conta || sala.pessoas.some(naConta(chave))) continue
+    p.conta = chave
+    // o perfil fica com o boneco mais equipado
+    if (p.tem.length > itens) { itens = p.tem.length; lerConta(chave).visual = p.visual }
+    mudou = true
+  }
+  if (mudou) salvar()
+}
+
+async function rotaConta(req, res, acao) {
+  const conta = quemE(req)
+  if (req.method === 'GET' && !acao) return responder(res, 200, { conta: conta && verConta(conta.chave) })
+  if (req.method !== 'POST') throw new Erro(405, 'Não existe.')
+  const corpo = await lerCorpo(req)
+  if (acao === 'sair') {
+    fecharSessao(req, res)
+    salvarContas()
+    return responder(res, 200, { conta: null })
+  }
+  if (acao !== 'criar' && acao !== 'entrar') throw new Erro(404, 'Não existe.')
+  const chave = acao === 'criar' ? await criarConta(corpo, limparVisual(corpo.visual, []), ipDe(req)) : await conferirSenha(corpo, ipDe(req))
+  juntarSalas(chave, corpo.salas)
+  abrirSessao(req, res, chave)
+  salvarContas()
+  responder(res, acao === 'criar' ? 201 : 200, { conta: verConta(chave) })
+}
+function exigirConta(req) {
+  const conta = quemE(req)
+  if (!conta) throw new Erro(401, 'Entre na sua conta primeiro.')
+  return conta
+}
+
+function novoCodigo() {
+  const tudo = LETRAS + NUMEROS
+  for (;;) {
+    const c = Array.from({ length: 5 }, () => tudo[randomInt(tudo.length)]).join('')
+    // sempre misturado: pelo menos uma letra e um número
+    if (/\d/.test(c) && /[A-Z]/.test(c) && !salas.has(c)) return c
+  }
+}
+
+const acoes = {
+  // vale o dia todo. `de` diz qual das atuais foi editada: ela continua feita e com a prova.
+  // As que saem levam a prova e os pontos embora; as moedas já pagas não voltam nem se repetem.
+  escolher(sala, dia, eu, { picks }) {
+    if (!Array.isArray(picks) || picks.length !== PICKS) throw new Erro(400, 'Escolha 3 atividades.')
+    const limpos = picks.map((p) => ({
+      icone: typeof p?.icone === 'string' && /^[a-z]{1,12}$/.test(p.icone) ? p.icone : 'fosforo',
+      texto: texto(p?.texto, 28),
+    }))
+    if (limpos.some((p) => !p.texto)) throw new Erro(400, 'Uma das atividades está sem nome.')
+    const antes = dia.fogo[eu.id]?.picks ?? []
+    const ficam = new Set()
+    const novos = limpos.map((p, i) => {
+      const k = Number.isInteger(picks[i].de) ? picks[i].de : antes.findIndex((x) => x.texto === p.texto)
+      if (!antes[k] || ficam.has(k)) return { ...p, done: false }
+      ficam.add(k)
+      return { ...antes[k], ...p }
+    })
+    antes.forEach((p, k) => { if (!ficam.has(k)) largarProva(p) })
+    eu.ultimas = limpos
+    dia.fogo[eu.id] = { cor: eu.cor, picks: novos }
+    if (queimadas({ picks: novos }) < queimadas({ picks: antes })) conferir(sala, dia)
+  },
+  queimar(sala, dia, eu, { i, done }) {
+    const pick = dia.fogo[eu.id]?.picks[Number(i)]
+    if (!pick) throw new Erro(409, 'Escolha suas 3 atividades de hoje primeiro.')
+    pick.done = !!done
+    if (!pick.done) largarProva(pick)
+    if (!(dia.aceso && done)) conferir(sala, dia)
+    pagar(sala, dia)
+  },
+  // foto: dados novos, null para tirar, ausente para manter a que está
+  prova(sala, dia, eu, corpo) {
+    const pick = dia.fogo[eu.id]?.picks[Number(corpo.i)]
+    if (!pick?.done) throw new Erro(409, 'Conclua a atividade antes de mostrar.')
+    let foto = pick.prova?.foto ?? null
+    const bytes = corpo.foto ? lerFoto(corpo.foto) : null
+    const recado = texto(corpo.texto, 140)
+    if (bytes || corpo.foto === null) {
+      largarProva(pick)
+      foto = null
+    }
+    if (bytes) foto = gravarFoto(bytes)
+    if (foto || recado) pick.prova = { id: randomBytes(8).toString('hex'), foto, texto: recado }
+    else delete pick.prova
+  },
+  // foto: dados novos, null para apagar, ausente para manter a que está
+  foto(sala, dia, eu, corpo) {
+    const bytes = corpo.foto ? lerFoto(corpo.foto) : null
+    if (bytes || corpo.foto === null) largarFotoDoDia(dia, eu.id)
+    if (!bytes) return
+    dia.foto ??= { tema: temaDe(sala.codigo, hojeEm(sala.tz)), fotos: {}, pagos: [], bonus: [] }
+    dia.foto.fotos[eu.id] = { id: randomBytes(8).toString('hex'), foto: gravarFoto(bytes), fogos: [] }
+    pagarFotos(sala, dia)
+  },
+  curtir(sala, dia, eu, { para, sim }) {
+    const fotos = dia.foto?.fotos ?? {}
+    if (!fotos[eu.id]) throw new Erro(403, 'Mande a sua foto primeiro.')
+    if (typeof para !== 'string' || !Object.hasOwn(fotos, para) || para === eu.id) throw new Erro(404, 'Essa foto já foi apagada.')
+    const f = fotos[para]
+    f.fogos = f.fogos.filter((id) => id !== eu.id)
+    if (sim) f.fogos.push(eu.id)
+  },
+  chamar(sala, dia, eu, { para }) {
+    const alvo = sala.pessoas.find((p) => p.id === para)
+    if (!alvo || alvo === eu) throw new Erro(400, 'Essa pessoa não está na roda.')
+    const lista = (dia.chamados[alvo.id] ??= [])
+    if (!lista.includes(eu.id)) lista.push(eu.id)
+  },
+  sair(sala, dia, eu) {
+    sala.pessoas = sala.pessoas.filter((p) => p !== eu)
+    dia.fogo[eu.id]?.picks.forEach(largarProva)
+    delete dia.fogo[eu.id]
+    if (!dia.aceso) conferir(sala, dia)
+    pagar(sala, dia)
+    largarFotoDoDia(dia, eu.id)
+    for (const f of Object.values(dia.foto?.fotos ?? {})) f.fogos = f.fogos.filter((id) => id !== eu.id)
+    pagarFotos(sala, dia)
+  },
+  nomear(sala, dia, eu, corpo) {
+    sala.nome = texto(corpo.texto, 24)
+  },
+  cor(sala, dia, eu, { cor }) {
+    if (typeof cor !== 'string' || !Object.hasOwn(CORES, cor)) throw new Erro(400, 'Essa cor não existe.')
+    if (sala.pessoas.some((p) => p !== eu && p.cor === cor)) throw new Erro(409, 'Alguém da sala já usa essa cor.')
+    eu.cor = cor
+    if (dia.fogo[eu.id]) dia.fogo[eu.id].cor = cor
+  },
+  recado(sala, dia, eu, corpo) {
+    eu.recado = texto(corpo.texto, 40)
+  },
+  visual(sala, dia, eu, { visual }) {
+    eu.visual = limparVisual(visual, eu.tem)
+  },
+  comprar(sala, dia, eu, { item }) {
+    if (typeof item !== 'string' || !Object.hasOwn(ITENS, item)) throw new Erro(400, 'Esse item não está na loja.')
+    if (eu.tem.includes(item)) throw new Erro(409, 'Você já tem esse item.')
+    const { preco, lugar } = ITENS[item]
+    if (eu.pontos < preco) throw new Erro(409, `Faltam ${preco - eu.pontos} moedas para levar esse.`)
+    eu.pontos -= preco
+    eu.tem.push(item)
+    eu.visual = { ...eu.visual, [lugar]: item }
+  },
+}
+
+export async function api(req, res, next) {
+  const url = new URL(req.url, 'http://x')
+  if (!url.pathname.startsWith('/api/')) return next()
+  try {
+    const [, , raiz, codigo, acao] = url.pathname.split('/')
+    if (raiz === 'conta') return await rotaConta(req, res, codigo)
+    if (raiz !== 'salas') throw new Erro(404, 'Não existe.')
+
+    if (!codigo && req.method === 'POST') {
+      const conta = exigirConta(req)
+      const corpo = await lerCorpo(req)
+      let tz = 'America/Sao_Paulo'
+      try { hojeEm(corpo.tz); if (corpo.tz) tz = corpo.tz } catch { /* fuso inválido: fica o padrão */ }
+      const sala = { codigo: novoCodigo(), tz, criada: hojeEm(tz), pessoas: [], dias: {} }
+      const eu = novaPessoa(sala, conta, corpo)
+      salas.set(sala.codigo, sala)
+      salvar()
+      return responder(res, 201, { id: eu.id, chave: eu.chave, sala: verSala(sala) })
+    }
+
+    const sala = salas.get(codigo)
+    if (!sala) throw new Erro(404, 'Não achei essa sala. Confira o código com quem te chamou.')
+    if (req.method === 'GET' && !acao) return responder(res, 200, verSala(sala))
+    if (req.method === 'GET' && acao === 'ao-vivo') return ouvir(req, res, sala)
+    if (req.method !== 'POST') throw new Erro(405, 'Não existe.')
+
+    const corpo = await lerCorpo(req, acao === 'prova' || acao === 'foto' ? FOTO_MAX * 1.4 : undefined)
+    const dia = diaDe(sala, hojeEm(sala.tz))
+
+    if (acao === 'entrar') {
+      const conta = exigirConta(req)
+      const jaEstou = sala.pessoas.find(naConta(conta.chave))
+      if (jaEstou) return responder(res, 200, { id: jaEstou.id, chave: jaEstou.chave, sala: verSala(sala) })
+      const eu = novaPessoa(sala, conta, corpo)
+      if (dia.aceso) dia.visitas.push(eu.id)
+      salvar(); avisar(sala)
+      return responder(res, 201, { id: eu.id, chave: eu.chave, sala: verSala(sala) })
+    }
+
+    if (acao !== 'ver' && !Object.hasOwn(acoes, acao ?? '')) throw new Erro(404, 'Não existe.')
+    const eu = sala.pessoas.find((p) => p.id === corpo.id && p.chave === corpo.chave)
+    if (!eu) throw new Erro(403, 'Você não está mais nessa roda.')
+    if (acao === 'ver') {
+      const doDia = dia.foto?.fotos ?? {}
+      const daSala = Object.values(doDia).find((f) => f.id === corpo.prova)
+      if (daSala && !doDia[eu.id]) throw new Erro(403, 'Mande a sua foto primeiro.')
+      const prova = daSala ? { foto: daSala.foto, texto: '' } : picksDe(dia).find((p) => p.prova && p.prova.id === corpo.prova)?.prova
+      if (!prova) throw new Erro(404, 'Isso já foi apagado.')
+      const foto = prova.foto && 'data:image/jpeg;base64,' + readFileSync(join(FOTOS, prova.foto), 'base64')
+      return responder(res, 200, { texto: prova.texto, foto })
+    }
+    acoes[acao](sala, dia, eu, corpo)
+    // o boneco do perfil é o último que a pessoa vestiu
+    const conta = (acao === 'visual' || acao === 'comprar') && eu.conta && lerConta(eu.conta)
+    if (conta) { conta.visual = eu.visual; salvarContas() }
+    if (!sala.pessoas.length) salas.delete(sala.codigo)
+    salvar(); avisar(sala)
+    responder(res, 200, verSala(sala))
+  } catch (e) {
+    if (!(e instanceof Erro)) console.error(e)
+    responder(res, e.status ?? 500, { erro: e instanceof Erro ? e.message : 'O servidor tropeçou. Tente de novo.' })
+  }
+}
+
+faxina()
+// o Vite recarrega este arquivo em desenvolvimento: só a versão mais nova pode varrer e gravar
+clearInterval(globalThis.fokeFaxina)
+globalThis.fokeFaxina = setInterval(faxina, 60_000)
+globalThis.fokeFaxina.unref()
