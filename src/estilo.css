@@ -48,14 +48,16 @@ h1, h2 { font-weight: 750; line-height: 1.05; letter-spacing: -.02em; text-wrap:
 .abertura .marca { font-size: clamp(6rem, 17vw, 13rem); font-weight: 900; letter-spacing: -.03em; line-height: .8; margin-left: -.04em; }
 .abertura p b { color: var(--texto); }
 .abertura p { max-width: 42ch; margin-top: 16px; color: var(--baixo); }
-.login { display: grid; gap: 18px; width: 100%; max-width: 380px; }
+.login { display: grid; align-content: start; gap: 18px; width: 100%; max-width: 380px; }
 .montar { display: flex; align-items: center; gap: 20px; }
 .girar { display: grid; gap: 8px; }
 .girar div { display: grid; grid-template-columns: 40px 60px 40px; align-items: center; text-align: center; }
 .girar button { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: var(--bloco); }
 .girar button:hover { background: var(--bloco-2); }
-.cores { border: 0; padding: 0; min-width: 0; display: flex; flex-wrap: wrap; gap: 8px 12px; max-width: 300px; }
-.cores legend { color: var(--baixo); margin-bottom: 8px; }
+/* 5 por linha; o -4px alinha o círculo, e não a borda invisível dele, com o resto da tela */
+.cores { border: 0; padding: 0; min-width: 0; display: flex; flex-wrap: wrap; gap: 12px; max-width: 300px; margin: 0 0 14px -4px; }
+.cores legend { padding: 0 0 0 4px; color: var(--baixo); margin-bottom: 12px; }
+.cores ~ .campo { margin-top: 14px; }
 .cores input { appearance: none; display: block; width: 44px; height: 44px; border-radius: 50%; background: var(--c); cursor: pointer; border: 4px solid var(--fundo); }
 .cores input:checked { box-shadow: 0 0 0 2px var(--texto); }
 .cores input:disabled { opacity: .2; cursor: not-allowed; }
