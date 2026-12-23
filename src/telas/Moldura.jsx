@@ -15,9 +15,22 @@ export function useConvite(codigo) {
   return { sala, erro, usadas, cheia: usadas.length >= 5, buscar }
 }
 
+const LARGA = matchMedia('(min-width: 700px)')
+/** No celular o fogo tem menos pontos, do mesmo tamanho dos da sala. */
+function useLarga() {
+  const [larga, setLarga] = useState(LARGA.matches)
+  useEffect(() => {
+    const f = () => setLarga(LARGA.matches)
+    LARGA.addEventListener('change', f)
+    return () => LARGA.removeEventListener('change', f)
+  }, [])
+  return larga
+}
+
 /** Fundo das telas de fora da sala: título à esquerda, formulário à direita e o fogo no chão. */
 export function Moldura({ codigo, convite, cor = 'ferrugem', topo, children }) {
   const { sala, cheia, erro } = convite
+  const larga = useLarga()
   const chamas = codigo && sala
     ? [...sala.pessoas.map((p) => ({ cor: p.cor, n: 1.2 })), ...(cheia ? [] : [{ cor, n: 3 }])]
     : [cor, ...Object.keys(CORES).filter((c) => c !== cor).slice(0, 4)].map((c, i) => ({ cor: c, n: i ? 1 : 3 }))
@@ -34,7 +47,7 @@ export function Moldura({ codigo, convite, cor = 'ferrugem', topo, children }) {
         </section>
       )}
       {children}
-      <Fogo chamas={chamas} colunas={120} linhas={44} />
+      <Fogo chamas={chamas} {...(larga ? { colunas: 120, linhas: 44 } : { colunas: 70, linhas: 36 })} />
     </main>
   )
 }

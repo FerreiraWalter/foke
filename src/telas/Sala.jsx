@@ -147,7 +147,10 @@ export function Sala({ codigo, eu: credencial, ir, esquecer }) {
     <main className="sala" ref={refJanela} style={{ '--c': CORES[eu.cor].base }}>
       <section className="roda">
         <header className="topo">
-          <Editavel key={'n' + sala.nome} className="nome-sala" rotulo="Nome da sala" dica="Dê um nome pra sala" max={24} valor={sala.nome} salvar={(texto) => tentar('nomear', { texto })} />
+          <div className="nome-sala">
+            <button className="menu" onClick={() => ir(null)} aria-label="Voltar para minhas salas"><Icone nome="voltar" tam={20} /></button>
+            <Editavel key={'n' + sala.nome} rotulo="Nome da sala" dica="Dê um nome pra sala" max={24} valor={sala.nome} salvar={(texto) => tentar('nomear', { texto })} />
+          </div>
           <h1>Dia {sala.sequencia + (sala.aceso ? 0 : 1)}</h1>
           <Semana sala={sala} fizeram={fizeram} />
           <button className="foto" onClick={() => setCamarim('chama')} aria-label="Abrir perfil e loja"><Retrato tam={52} visual={eu.visual} /></button>
@@ -230,7 +233,7 @@ export function Sala({ codigo, eu: credencial, ir, esquecer }) {
   )
 }
 
-function Editavel({ valor, salvar, rotulo, dica, max, className }) {
+function Editavel({ valor, salvar, rotulo, dica, max, className = '' }) {
   const [t, setT] = useState(valor)
   return (
     <input className={'editavel ' + className} aria-label={rotulo} placeholder={dica} maxLength={max} value={t} autoComplete="off"

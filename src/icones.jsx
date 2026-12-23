@@ -1,6 +1,6 @@
 // Ícones da família Phosphor, peso cheio.
 import {
-  BarbellIcon, BellRingingIcon, BicycleIcon, BookOpenTextIcon, BroomIcon, CameraIcon, CheckIcon, CodeIcon, CookingPotIcon, CrownIcon, DeviceMobileSlashIcon, DogIcon, EyeClosedIcon, EyeIcon, FireIcon, GuitarIcon, HandsPrayingIcon, HouseIcon, LightningIcon,
+  BarbellIcon, BellRingingIcon, BicycleIcon, BookOpenTextIcon, BroomIcon, CameraIcon, CaretLeftIcon, CheckIcon, CodeIcon, CookingPotIcon, CrownIcon, DeviceMobileSlashIcon, DogIcon, EyeClosedIcon, EyeIcon, FireIcon, GuitarIcon, HandsPrayingIcon, HouseIcon, LightningIcon,
   MoonStarsIcon, OrangeSliceIcon, PaintBrushIcon, PersonSimpleTaiChiIcon, PhoneCallIcon, PiggyBankIcon, PillIcon, PintGlassIcon, PlusIcon, PottedPlantIcon, BathtubIcon, SignOutIcon,
   SneakerMoveIcon, StorefrontIcon, StudentIcon, ToothIcon, TranslateIcon, TrashIcon, UserPlusIcon, WrenchIcon, XIcon,
 } from '@phosphor-icons/react'
@@ -12,7 +12,7 @@ const CHEIOS = {
   ligar: PhoneCallIcon, musica: GuitarIcon, desenhar: PaintBrushIcon, idioma: TranslateIcon, codigo: CodeIcon, dinheiro: PiggyBankIcon,
   loja: StorefrontIcon, convidar: UserPlusIcon, sair: SignOutIcon, chamar: BellRingingIcon, coroa: CrownIcon, camera: CameraIcon, fogo: FireIcon, lixo: TrashIcon, casa: HouseIcon, olho: EyeIcon,
 }
-const FINOS = { certo: CheckIcon, fechar: XIcon, mais: PlusIcon, olhofechado: EyeClosedIcon }
+const FINOS = { certo: CheckIcon, fechar: XIcon, mais: PlusIcon, voltar: CaretLeftIcon, olhofechado: EyeClosedIcon }
 
 export function Icone({ nome, tam = 24 }) {
   const Fino = FINOS[nome]

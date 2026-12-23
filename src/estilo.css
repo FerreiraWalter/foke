@@ -93,7 +93,9 @@ h1, h2 { font-weight: 750; line-height: 1.05; letter-spacing: -.02em; text-wrap:
 .editavel { width: 100%; min-width: 0; background: none; border: 0; border-radius: 10px; padding: 5px 9px; margin-left: -9px; }
 .editavel::placeholder { color: var(--baixo); }
 .editavel:hover, .editavel:focus { background: var(--bloco-2); }
-.nome-sala { grid-column: 1 / 3; font-size: 1.150rem; font-weight: 650; }
+.nome-sala { display: flex; align-items: center; gap: 12px; grid-column: 1 / 3; font-size: 1.150rem; font-weight: 650; }
+.menu { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: var(--bloco); }
+.menu:hover { background: var(--bloco-2); }
 .foto { grid-column: 3; grid-row: 1 / 3; }
 .semana { list-style: none; padding: 0; display: flex; gap: 7px; }
 .semana li { display: grid; justify-items: center; gap: 4px; font-size: .75rem; line-height: 1; color: var(--baixo); }

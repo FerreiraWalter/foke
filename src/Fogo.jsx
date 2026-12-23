@@ -14,9 +14,34 @@ const PALETA = Object.fromEntries(Object.entries(CORES).map(([k, c]) => {
   return [k, Array.from({ length: 8 }, (_, i) => {
     const q = i / 7
     const v = base.map((b) => (q < 0.7 ? b * (0.35 + q * 0.93) : b + (255 - b) * (q - 0.7) * 1.9))
-    return `rgb(${v.map((n) => Math.round(Math.min(255, n))).join()})`
+    return v.map((n) => Math.round(Math.min(255, n)))
   })]
 }))
+
+// Os pontos são escritos direto nos pixels, a partir de moldes prontos: sai igual em qualquer navegador
+// e não pede milhares de círculos por quadro ao celular.
+const NIVEIS = 24
+const LARGURA_MAX = 1800
+/** Um molde por tamanho de ponto e por posição dentro do pixel: só a cobertura, de 0 a 255. */
+function fazerMoldes(passo) {
+  const fases = passo < 8 ? 4 : 1 // ponto miúdo precisa cair entre dois pixels, senão a malha entorta
+  const lado = Math.ceil(passo) + 1
+  const moldes = Array.from({ length: NIVEIS }, (_, n) => {
+    const raio = passo * (0.14 + 0.32 * Math.sqrt((n + 0.5) / NIVEIS))
+    return Array.from({ length: fases * fases }, (_, f) => {
+      const cx = passo / 2 + (f % fases) / fases, cy = passo / 2 + Math.floor(f / fases) / fases
+      return Uint8Array.from({ length: lado * lado }, (_, i) => {
+        const longe = Math.hypot((i % lado) + 0.5 - cx, Math.floor(i / lado) + 0.5 - cy)
+        return Math.round(255 * Math.min(1, Math.max(0, raio - longe + 0.5)))
+      })
+    })
+  })
+  return { moldes, fases, lado }
+}
+const TONS = Object.fromEntries(Object.entries(PALETA).map(([k, tons]) => [k, Array.from({ length: NIVEIS }, (_, n) => {
+  const [r, g, b] = tons[Math.floor(((n + 0.5) / NIVEIS) * 8)]
+  return (b << 16) | (g << 8) | r
+})]))
 
 const alcance = (n) => {
   const i = Math.min(2, Math.floor(n))
@@ -41,6 +66,8 @@ export function Fogo({ chamas, colunas = 80, linhas = 46, parado = false, soUma 
     const susto = [0, 0, 0, 0, 0] // caiu lenha: o trecho dispara e depois assenta
     const porTrecho = colunas / 5
 
+    let direto = true // sem subir aos poucos: usado para abrir já aceso
+
     const passo = () => {
       const donos = []
       if (soUma) donos.push(...Array(5).fill(alvo.current[0]))
@@ -50,7 +77,7 @@ export function Fogo({ chamas, colunas = 80, linhas = 46, parado = false, soUma 
         if (antes[t] !== undefined && n > antes[t]) susto[t] = 1
         antes[t] = n
         susto[t] *= 0.93
-        niveis[t] += (n - niveis[t]) * (fixo ? 1 : 0.12 + susto[t] * 0.3)
+        niveis[t] += (n - niveis[t]) * (direto ? 1 : 0.12 + susto[t] * 0.3)
       }
       for (let x = 0; x < colunas; x++) {
         const t = Math.floor(x / porTrecho)
@@ -68,32 +95,60 @@ export function Fogo({ chamas, colunas = 80, linhas = 46, parado = false, soUma 
       }
       return donos
     }
+    let pixels, imagem, jogo
     const pintar = (donos) => {
-      const passoPx = tela.width / colunas
-      ctx.clearRect(0, 0, tela.width, tela.height)
+      if (!imagem) return
+      const { width: larg, height: alt } = imagem
+      const { moldes, fases, lado } = jogo
+      const passoPx = larg / colunas
+      const tons = donos.map((d) => d && TONS[d.cor])
+      pixels.fill(0)
       for (let y = 0; y < linhas; y++) for (let x = 0; x < colunas; x++) {
         const q = calor[y * colunas + x]
-        const dono = donos[origem[y * colunas + x]]
-        if (q < 0.04 || !dono) continue
-        ctx.fillStyle = PALETA[dono.cor][Math.min(7, Math.floor(q * 8))]
-        ctx.beginPath()
-        ctx.arc((x + 0.5) * passoPx, (y + 0.5) * passoPx, passoPx * (0.14 + 0.32 * Math.sqrt(q)), 0, 7)
-        ctx.fill()
+        const cor = tons[origem[y * colunas + x]]
+        if (q < 0.04 || !cor) continue
+        const n = Math.min(NIVEIS - 1, Math.floor(q * NIVEIS))
+        const px = x * passoPx + (fases === 1 ? 0.5 : 0), py = y * passoPx + (fases === 1 ? 0.5 : 0)
+        const ox = Math.floor(px), oy = Math.floor(py)
+        const molde = moldes[n][Math.floor((py - oy) * fases) * fases + Math.floor((px - ox) * fases)]
+        const ate = Math.min(lado, larg - ox)
+        for (let my = 0; my < lado && oy + my < alt; my++) {
+          const linha = (oy + my) * larg + ox
+          for (let mx = 0; mx < ate; mx++) {
+            const c = molde[my * lado + mx]
+            if (c) pixels[linha + mx] = (c << 24) | cor[n]
+          }
+        }
       }
+      ctx.putImageData(imagem, 0, 0)
     }
     const medir = () => {
-      const l = Math.round(tela.clientWidth * Math.min(2, devicePixelRatio))
-      if (!l) return
+      const css = tela.clientWidth
+      const l = Math.round(Math.min(css * Math.min(3, devicePixelRatio), Math.max(css, LARGURA_MAX)))
+      const a = Math.round((l * linhas) / colunas)
+      if (!l || (imagem?.width === l && imagem.height === a)) return // trocar o tamanho apaga a tela
       tela.width = l
-      tela.height = Math.round((l * linhas) / colunas)
+      tela.height = a
+      imagem = ctx.createImageData(l, a)
+      pixels = new Uint32Array(imagem.data.buffer)
+      jogo = fazerMoldes(l / colunas)
     }
 
+    // abre aceso: o iPhone segura as animações ao abrir o app e o fogo ficava só na brasa
     let donos
-    if (fixo) for (let i = 0; i < linhas * 2; i++) donos = passo()
+    for (let i = 0; i < linhas * 2; i++) donos = passo()
+    direto = false
     const olho = new ResizeObserver(() => { medir(); if (donos) pintar(donos) })
     olho.observe(tela)
     medir()
-    if (fixo) { pintar(donos); return () => olho.disconnect() }
+    pintar(donos)
+    if (fixo) {
+      // o iPhone joga fora os desenhos do app que ficou em segundo plano
+      const voltou = () => document.visibilityState === 'visible' && pintar(donos)
+      document.addEventListener('visibilitychange', voltou)
+      addEventListener('pageshow', voltou)
+      return () => { olho.disconnect(); document.removeEventListener('visibilitychange', voltou); removeEventListener('pageshow', voltou) }
+    }
 
     let quadro
     let ultimo = 0
