@@ -29,7 +29,7 @@ export function FotoDoDia({ sala, eu, mandar, ver, trancada, convidar }) {
         <b>Foto do dia</b>
         {mandaram.length
           ? <span className="ja" role="img" aria-label={`Já mandaram: ${mandaram.map((p) => p.nome).join(', ')}`}>{mandaram.map((p) => <Retrato key={p.id} tam={30} visual={p.visual} />)}</span>
-          : <span>{PONTOS.fotoDoDia} moedas</span>}
+          : !eu.fotoPaga && <span>{PONTOS.fotoDoDia} moedas</span>}
       </button>
     )
   }
@@ -42,7 +42,7 @@ export function FotoDoDia({ sala, eu, mandar, ver, trancada, convidar }) {
         <button className="duvida" aria-label="O que é a foto do dia?" aria-expanded={ajuda} aria-controls="ajuda-dodia" onClick={() => setAjuda(!ajuda)}>?</button>
       </div>
       <p id="ajuda-dodia" className="ajuda" hidden={!ajuda}>
-        Todo dia a sala ganha um tema. Mande uma foto dele para ver as dos outros. À meia-noite todas somem. É opcional e vale {PONTOS.fotoDoDia} moedas.
+        Todo dia a sala ganha um tema. Mande uma foto dele para ver as dos outros. À meia-noite todas somem. É opcional e vale {PONTOS.fotoDoDia} moedas, uma vez por dia.
       </p>
       <ul style={{ '--n': Math.max(3, ordem.length) }}>
         {ordem.map((p) => {

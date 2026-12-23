@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { CORES } from '../../shared/loja.js'
 import { abrirSala, entrarNaSala, lerCodigo } from '../api.js'
 import { Retrato } from '../Boneco.jsx'
+import { Dias } from '../Dias.jsx'
 import { Fogo } from '../Fogo.jsx'
 import { Icone } from '../icones.jsx'
 import { listar, Moldura, useConvite } from './Moldura.jsx'
@@ -39,15 +40,17 @@ export function Inicio({ conta, codigo, ir, atualizar, sair }) {
         <Retrato tam={104} visual={conta.visual} />
         <div>
           <h1>@{conta.usuario}</h1>
+          <p className="saldo"><b>{conta.pontos}</b> moedas</p>
           <button className="link" onClick={() => sair().catch((e) => setErro(e.message))}>Sair da conta</button>
         </div>
       </div>
+      <Dias feitos={conta.feitos} cor={cor} />
       {conta.salas.length > 0 && (
         <ul className="salas">
           {conta.salas.map((s) => (
             <li key={s.codigo}>
               <button onClick={() => ir(s.codigo)}>
-                <span className="mini"><Fogo parado colunas={15} linhas={11} chamas={s.chamas} /></span>
+                <span className="mini"><Fogo colunas={15} linhas={11} chamas={s.chamas} /></span>
                 <span className="dados"><b>{s.nome || s.codigo}</b><small>{s.pessoas.length ? 'Com ' + listar(s.pessoas) : 'Só você'}</small></span>
                 <span className="dias"><b>{s.sequencia}</b> {s.sequencia === 1 ? 'dia' : 'dias'}</span>
               </button>

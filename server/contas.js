@@ -14,7 +14,7 @@ export class Erro extends Error {
   constructor(status, msg) { super(msg); this.status = status }
 }
 
-// contas: { chave: { usuario, sal, hash, visual } } · sessoes: { sha256 do token: { conta, ate } }
+// contas: { chave: { usuario, sal, hash, visual, pontos, tem, ganhos, feitos } } · sessoes: { sha256 do token: { conta, ate } }
 const lido = existsSync(ARQ) ? JSON.parse(readFileSync(ARQ, 'utf8')) : {}
 const contas = new Map(Object.entries(lido.contas ?? {}))
 const sessoes = new Map(Object.entries(lido.sessoes ?? {}))
@@ -66,7 +66,7 @@ function errou(chave, ip) {
 const limparUsuario = (v) => (typeof v === 'string' ? v.normalize('NFKC').trim().replace(/^@+/, '') : '')
 const chaveDe = (usuario) => usuario.toLowerCase()
 
-export async function criarConta({ usuario, senha }, visual, ip) {
+export async function criarConta({ usuario, senha }, inicio, ip) {
   const nome = limparUsuario(usuario)
   if (!/^[\p{L}\p{N}._]{2,14}$/u.test(nome)) throw new Erro(400, 'O usuário tem de 2 a 14 letras, números, ponto ou _.')
   if (typeof senha !== 'string' || senha.length < SENHA_MIN) throw new Erro(400, `A senha precisa de pelo menos ${SENHA_MIN} caracteres.`)
@@ -78,7 +78,7 @@ export async function criarConta({ usuario, senha }, visual, ip) {
   const sal = randomBytes(16).toString('hex')
   const hash = (await embaralhar(senha, sal)).toString('hex')
   livre() // outra pessoa pode ter criado enquanto a senha era calculada
-  contas.set(chave, { usuario: nome, sal, hash, visual })
+  contas.set(chave, { usuario: nome, sal, hash, ...inicio })
   return chave
 }
 
@@ -116,11 +116,12 @@ export function fecharSessao(req, res) {
   if (token) sessoes.delete(resumo(token))
   res.setHeader('Set-Cookie', cookie(req, '', 0))
 }
-/** Quem está pedindo: { chave, usuario, visual } ou null. */
+/** Quem está pedindo: { chave, usuario } ou null. */
 export function quemE(req) {
   const token = tokenDe(req)
   const s = token && sessoes.get(resumo(token))
   const conta = s && s.ate > Date.now() && contas.get(s.conta)
-  return conta ? { chave: s.conta, usuario: conta.usuario, visual: conta.visual } : null
+  return conta ? { chave: s.conta, usuario: conta.usuario } : null
 }
 export const lerConta = (chave) => contas.get(chave)
+export const todasAsContas = () => contas.values()

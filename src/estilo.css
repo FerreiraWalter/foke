@@ -75,7 +75,21 @@ h1, h2 { font-weight: 750; line-height: 1.05; letter-spacing: -.02em; text-wrap:
 .quem { display: flex; align-items: center; gap: 20px; min-width: 0; }
 .quem > div { min-width: 0; }
 .quem .retrato { flex: none; }
+.quem .saldo { margin-top: 4px; }
+.quem .saldo b { font-size: 1.300rem; }
 .quem h1 { font-size: clamp(1.700rem, 7.500vw, 3.200rem); font-weight: 850; overflow-wrap: anywhere; }
+.feitos { max-width: 520px; }
+.feitos p { color: var(--baixo); }
+.feitos p b { font-size: 1.300rem; font-weight: 800; color: var(--texto); }
+.blocos, .meses { display: grid; grid-template-columns: repeat(var(--semanas), minmax(0, 1fr)); column-gap: 4px; }
+.blocos { grid-template-rows: repeat(7, auto); grid-auto-flow: column; row-gap: 4px; margin-top: 8px; }
+.blocos i { aspect-ratio: 1; border-radius: 28%; background: var(--bloco-2); }
+.blocos [data-n="1"] { background: color-mix(in srgb, var(--c) 45%, #000); }
+.blocos [data-n="2"] { background: color-mix(in srgb, var(--c) 72%, #000); }
+.blocos [data-n="3"] { background: var(--c); }
+.blocos .hoje { box-shadow: 0 0 0 1.500px var(--texto); }
+.meses { margin-top: 6px; font-size: .75rem; line-height: 1; color: var(--baixo); }
+.meses span { grid-row: 1; white-space: nowrap; width: 0; }
 .salas { display: grid; gap: 4px; max-width: 520px; margin: 0 -12px; }
 .salas button { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; align-items: center; gap: 14px; width: 100%; padding: 10px 12px; border-radius: 22px; text-align: left; }
 .salas button:hover { background: var(--bloco); }

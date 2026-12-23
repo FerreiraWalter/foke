@@ -17,7 +17,7 @@ export function useConvite(codigo) {
 
 const LARGA = matchMedia('(min-width: 700px)')
 /** No celular o fogo tem menos pontos, do mesmo tamanho dos da sala. */
-function useLarga() {
+export function useLarga() {
   const [larga, setLarga] = useState(LARGA.matches)
   useEffect(() => {
     const f = () => setLarga(LARGA.matches)

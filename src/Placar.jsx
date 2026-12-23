@@ -46,7 +46,7 @@ export function Placar({ sala, eu, chamar, ver }) {
       <details className="grupo">
         <summary>Como pontua</summary>
         <dl>{REGRAS.map(([nome, n]) => <div key={nome}><dt>{nome}</dt><dd>{n}</dd></div>)}</dl>
-        <p>A foto do dia é opcional: dá moedas, não pontos. A semana zera na segunda.</p>
+        <p>A foto do dia é opcional: dá moedas, não pontos. As moedas são da sua conta e não aumentam com mais salas. A semana zera na segunda.</p>
       </details>
     </section>
   )

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { BOCAS, CORES, ITENS, LUGARES, OLHOS, PONTOS } from '../shared/loja.js'
 import { temaDe } from '../shared/fotos.js'
 import { placarDe } from '../shared/placar.js'
-import { abrirSessao, conferirSenha, criarConta, Erro, fecharSessao, ipDe, lerConta, quemE, salvarContas } from './contas.js'
+import { abrirSessao, conferirSenha, criarConta, Erro, fecharSessao, ipDe, lerConta, quemE, salvarContas, todasAsContas } from './contas.js'
 
 const MAX_PESSOAS = 5
 const MAX_SALAS = 20 // por conta
@@ -56,20 +56,20 @@ function largarProva(pick) {
 const picksDe = (dia) => Object.values(dia.fogo).flatMap((e) => e.picks)
 
 // ---------- foto do dia: a mesma para a sala toda; só vê as outras quem mandou a sua ----------
-// dia.foto = { tema, fotos: { pessoa: { id, foto, fogos } }, pagos, bonus }
+// dia.foto = { tema, fotos: { pessoa: { id, foto, fogos } } }
 function largarFotoDoDia(dia, id) {
   const f = dia.foto?.fotos[id]
   if (!f) return
   rmSync(join(FOTOS, f.foto), { force: true })
   delete dia.foto.fotos[id]
 }
-function pagarFotos(sala, dia) {
+function pagarFotos(sala, dia, data) {
   if (!dia.foto) return
-  const { fotos, pagos, bonus } = dia.foto
+  const { fotos } = dia.foto
   const todos = sala.pessoas.length > 1 && sala.pessoas.every((p) => fotos[p.id])
   for (const p of sala.pessoas) {
-    if (fotos[p.id] && !pagos.includes(p.id)) { p.pontos += PONTOS.fotoDoDia; pagos.push(p.id) }
-    if (todos && !bonus.includes(p.id)) { p.pontos += PONTOS.fotoDeTodos; bonus.push(p.id) }
+    if (fotos[p.id]) pagarUma(p, data, 'foto', PONTOS.fotoDoDia)
+    if (todos) pagarUma(p, data, 'fotos', PONTOS.fotoDeTodos)
   }
 }
 
@@ -93,7 +93,7 @@ export function faxina() {
 }
 
 // ---------- regras ----------
-const diaDe = (sala, data) => (sala.dias[data] ??= { fogo: {}, chamados: {}, visitas: [], pagos: {}, bonus: [], aceso: false })
+const diaDe = (sala, data) => (sala.dias[data] ??= { fogo: {}, chamados: {}, visitas: [], aceso: false })
 const queimadas = (e) => (e ? e.picks.filter((p) => p.done).length : 0)
 
 // O dia acende quando cada pessoa da roda queimou pelo menos uma.
@@ -103,20 +103,98 @@ function conferir(sala, dia) {
   dia.aceso = contam.length > 0 && contam.every((p) => queimadas(dia.fogo[p.id]) > 0)
 }
 
-// Cada atividade paga uma vez por dia, mesmo que a pessoa desmarque e marque de novo.
-function pagar(sala, dia) {
+// ---------- moedas: são da conta, as mesmas em todas as salas ----------
+/** Onde ficam as moedas, os itens e o boneco. Quem ainda não tem conta guarda na própria sala. */
+const dono = (p) => (p.conta && lerConta(p.conta)) || p
+
+/** O que já foi pago em cada dia. É um só por conta: estar em mais salas não rende mais moedas. */
+function ganhosDe(d, data) {
+  d.ganhos ??= {}
+  const g = (d.ganhos[data] ??= { atividades: 0, fogo: false, foto: false, fotos: false })
+  for (const velho of Object.keys(d.ganhos).sort().slice(0, -4)) delete d.ganhos[velho]
+  return g
+}
+function pagarUma(p, data, qual, moedas) {
+  const d = dono(p)
+  const g = ganhosDe(d, data)
+  if (g[qual]) return
+  g[qual] = true
+  d.pontos += moedas
+}
+
+// Paga até 3 atividades por dia, contando a sala em que a pessoa fez mais. Desmarcar e marcar não paga de novo.
+// O fogo aceso só paga com mais alguém na sala: sozinho, bastaria abrir uma sala para garantir o bônus.
+function pagar(sala, dia, data) {
   for (const p of sala.pessoas) {
     const n = queimadas(dia.fogo[p.id])
-    const jaPago = dia.pagos[p.id] ?? 0
-    if (n > jaPago) {
-      p.pontos += (n - jaPago) * PONTOS.porAtividade
-      dia.pagos[p.id] = n
+    if (!n) continue
+    const d = dono(p)
+    const g = ganhosDe(d, data)
+    if (n > g.atividades) {
+      d.pontos += (n - g.atividades) * PONTOS.porAtividade
+      g.atividades = n
     }
-    if (dia.aceso && n > 0 && !dia.bonus.includes(p.id)) {
-      p.pontos += PONTOS.fogoAceso
-      dia.bonus.push(p.id)
-    }
+    if (dia.aceso && sala.pessoas.length > 1) pagarUma(p, data, 'fogo', PONTOS.fogoAceso)
   }
+}
+
+// ---------- dias feitos: conta.feitos = { data: quantas atividades }, da sala em que a pessoa fez mais ----------
+/** Fica na conta para o histórico não sumir quando ela sai de uma sala. */
+function anotarFeitos(eu, data, done) {
+  const c = eu.conta && lerConta(eu.conta)
+  if (!c) return
+  c.feitos ??= {}
+  let n = done ? c.feitos[data] ?? 0 : 0 // desmarcou: conta de novo
+  for (const s of salas.values()) {
+    const p = s.pessoas.find(naConta(eu.conta))
+    if (p) n = Math.max(n, queimadas(s.dias[data]?.fogo[p.id]))
+  }
+  if (n) c.feitos[data] = n
+  else delete c.feitos[data]
+}
+function lembrarFeitos(c, sala, p) {
+  let mudou = !c.feitos
+  c.feitos ??= {}
+  for (const [data, dia] of Object.entries(sala.dias)) {
+    const n = queimadas(dia.fogo[p.id])
+    if (n > (c.feitos[data] ?? 0)) { c.feitos[data] = n; mudou = true }
+  }
+  return mudou
+}
+
+// ---------- antes, moedas e itens eram de cada sala ----------
+function lembrarGanhos(d, sala, p) {
+  for (const data of Object.keys(sala.dias).sort().slice(-2)) {
+    const dia = sala.dias[data]
+    const g = ganhosDe(d, data)
+    g.atividades = Math.max(g.atividades, dia.pagos?.[p.id] ?? 0)
+    g.fogo ||= !!dia.bonus?.includes(p.id)
+    g.foto ||= !!dia.foto?.pagos?.includes(p.id)
+    g.fotos ||= !!dia.foto?.bonus?.includes(p.id)
+  }
+}
+/** Leva o que a pessoa tinha na sala para a conta: todos os itens e o maior saldo. O antigo fica no arquivo, sem uso. */
+function levarParaConta(sala, p) {
+  const c = lerConta(p.conta)
+  if (!c) return false
+  const lembrou = lembrarFeitos(c, sala, p)
+  if (p.naConta) return lembrou
+  p.naConta = true
+  if (p.tem) {
+    c.tem = [...new Set([...(c.tem ?? []), ...p.tem])]
+    c.pontos = Math.max(c.pontos ?? 0, p.pontos)
+  }
+  lembrarGanhos(c, sala, p)
+  return true
+}
+function migrar() {
+  let mudou = false
+  for (const sala of salas.values()) for (const p of sala.pessoas) {
+    if (p.conta) mudou = levarParaConta(sala, p) || mudou
+    else if (!p.ganhos) { lembrarGanhos(p, sala, p); mudou = true }
+  }
+  for (const c of todasAsContas()) if (!c.tem) { c.tem = []; c.pontos ??= PONTOS.inicio; mudou = true } else c.pontos ??= PONTOS.inicio
+  if (mudou) { salvar(); salvarContas() }
 }
 
 /**
@@ -173,10 +251,11 @@ function verSala(sala) {
       picks: dia?.fogo[p.id]?.picks.map(({ prova, ...x }) => ({ ...x, prova: prova ? { id: prova.id, foto: !!prova.foto } : null })) ?? null,
       fotoDoDia: dia?.foto?.fotos[p.id] ? { id: dia.foto.fotos[p.id].id, fogos: dia.foto.fotos[p.id].fogos } : null,
       chamados: dia?.chamados[p.id] ?? [],
-      visual: p.visual,
+      visual: dono(p).visual,
       recado: p.recado,
-      pontos: p.pontos,
-      tem: p.tem,
+      pontos: dono(p).pontos,
+      tem: dono(p).tem,
+      fotoPaga: !!dono(p).ganhos?.[hoje]?.foto,
     })),
   }
 }
@@ -186,6 +265,14 @@ const ouvintes = new Map()
 function avisar(sala) {
   const msg = `data: ${JSON.stringify(verSala(sala))}\n\n`
   for (const res of ouvintes.get(sala.codigo) ?? []) res.write(msg)
+}
+/** Moedas, itens e boneco valem em todas as salas: avisa também as outras em que essas pessoas estão. */
+function avisarTodas(sala) {
+  const contas = new Set(sala.pessoas.map((p) => p.conta).filter(Boolean))
+  for (const codigo of ouvintes.keys()) {
+    const s = salas.get(codigo)
+    if (s && (s === sala || s.pessoas.some((p) => contas.has(p.conta)))) avisar(s)
+  }
 }
 function ouvir(req, res, sala) {
   res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' })
@@ -239,7 +326,7 @@ function novaPessoa(sala, conta, { cor }) {
   const pessoa = {
     id: randomBytes(6).toString('hex'),
     chave: randomBytes(18).toString('base64url'),
-    conta: conta.chave, nome: conta.usuario, cor, recado: '', pontos: PONTOS.inicio, tem: [], visual: limparVisual(conta.visual, []),
+    conta: conta.chave, nome: conta.usuario, cor, recado: '', naConta: true,
   }
   sala.pessoas.push(pessoa)
   return pessoa
@@ -249,7 +336,7 @@ function novaPessoa(sala, conta, { cor }) {
 const naConta = (chave) => (p) => p.conta === chave
 
 function verConta(chave) {
-  const { usuario, visual } = lerConta(chave)
+  const { usuario, visual, pontos, feitos = {} } = lerConta(chave)
   const minhas = []
   for (const sala of salas.values()) {
     const eu = sala.pessoas.find(naConta(chave))
@@ -266,7 +353,7 @@ function verConta(chave) {
       pessoas: sala.pessoas.filter((p) => p !== eu).map((p) => p.nome),
     })
   }
-  return { usuario, visual, salas: minhas }
+  return { usuario, visual, pontos, feitos, salas: minhas }
 }
 
 /** Salas de antes do login: o aparelho mostra a chave que tinha e a pessoa passa a ser da conta. */
@@ -279,6 +366,7 @@ function juntarSalas(chave, antigas) {
     p.conta = chave
     // o perfil fica com o boneco mais equipado
     if (p.tem.length > itens) { itens = p.tem.length; lerConta(chave).visual = p.visual }
+    levarParaConta(sala, p)
     mudou = true
   }
   if (mudou) salvar()
@@ -295,7 +383,7 @@ async function rotaConta(req, res, acao) {
     return responder(res, 200, { conta: null })
   }
   if (acao !== 'criar' && acao !== 'entrar') throw new Erro(404, 'Não existe.')
-  const chave = acao === 'criar' ? await criarConta(corpo, limparVisual(corpo.visual, []), ipDe(req)) : await conferirSenha(corpo, ipDe(req))
+  const chave = acao === 'criar' ? await criarConta(corpo, { visual: limparVisual(corpo.visual, []), pontos: PONTOS.inicio, tem: [] }, ipDe(req)) : await conferirSenha(corpo, ipDe(req))
   juntarSalas(chave, corpo.salas)
   abrirSessao(req, res, chave)
   salvarContas()
@@ -337,7 +425,7 @@ const acoes = {
     antes.forEach((p, k) => { if (!ficam.has(k)) largarProva(p) })
     eu.ultimas = limpos
     dia.fogo[eu.id] = { cor: eu.cor, picks: novos }
-    if (queimadas({ picks: novos }) < queimadas({ picks: antes })) conferir(sala, dia)
+    if (queimadas({ picks: novos }) < queimadas({ picks: antes })) { conferir(sala, dia); anotarFeitos(eu, hojeEm(sala.tz), false) }
   },
   queimar(sala, dia, eu, { i, done }) {
     const pick = dia.fogo[eu.id]?.picks[Number(i)]
@@ -345,7 +433,8 @@ const acoes = {
     pick.done = !!done
     if (!pick.done) largarProva(pick)
     if (!(dia.aceso && done)) conferir(sala, dia)
-    pagar(sala, dia)
+    pagar(sala, dia, hojeEm(sala.tz))
+    anotarFeitos(eu, hojeEm(sala.tz), pick.done)
   },
   // foto: dados novos, null para tirar, ausente para manter a que está
   prova(sala, dia, eu, corpo) {
@@ -367,9 +456,9 @@ const acoes = {
     const bytes = corpo.foto ? lerFoto(corpo.foto) : null
     if (bytes || corpo.foto === null) largarFotoDoDia(dia, eu.id)
     if (!bytes) return
-    dia.foto ??= { tema: temaDe(sala.codigo, hojeEm(sala.tz)), fotos: {}, pagos: [], bonus: [] }
+    dia.foto ??= { tema: temaDe(sala.codigo, hojeEm(sala.tz)), fotos: {} }
     dia.foto.fotos[eu.id] = { id: randomBytes(8).toString('hex'), foto: gravarFoto(bytes), fogos: [] }
-    pagarFotos(sala, dia)
+    pagarFotos(sala, dia, hojeEm(sala.tz))
   },
   curtir(sala, dia, eu, { para, sim }) {
     const fotos = dia.foto?.fotos ?? {}
@@ -390,10 +479,10 @@ const acoes = {
     dia.fogo[eu.id]?.picks.forEach(largarProva)
     delete dia.fogo[eu.id]
     if (!dia.aceso) conferir(sala, dia)
-    pagar(sala, dia)
+    pagar(sala, dia, hojeEm(sala.tz))
     largarFotoDoDia(dia, eu.id)
     for (const f of Object.values(dia.foto?.fotos ?? {})) f.fogos = f.fogos.filter((id) => id !== eu.id)
-    pagarFotos(sala, dia)
+    pagarFotos(sala, dia, hojeEm(sala.tz))
   },
   nomear(sala, dia, eu, corpo) {
     sala.nome = texto(corpo.texto, 24)
@@ -408,16 +497,18 @@ const acoes = {
     eu.recado = texto(corpo.texto, 40)
   },
   visual(sala, dia, eu, { visual }) {
-    eu.visual = limparVisual(visual, eu.tem)
+    const d = dono(eu)
+    d.visual = limparVisual(visual, d.tem)
   },
   comprar(sala, dia, eu, { item }) {
     if (typeof item !== 'string' || !Object.hasOwn(ITENS, item)) throw new Erro(400, 'Esse item não está na loja.')
-    if (eu.tem.includes(item)) throw new Erro(409, 'Você já tem esse item.')
+    const d = dono(eu)
+    if (d.tem.includes(item)) throw new Erro(409, 'Você já tem esse item.')
     const { preco, lugar } = ITENS[item]
-    if (eu.pontos < preco) throw new Erro(409, `Faltam ${preco - eu.pontos} moedas para levar esse.`)
-    eu.pontos -= preco
-    eu.tem.push(item)
-    eu.visual = { ...eu.visual, [lugar]: item }
+    if (d.pontos < preco) throw new Erro(409, `Faltam ${preco - d.pontos} moedas para levar esse.`)
+    d.pontos -= preco
+    d.tem.push(item)
+    d.visual = { ...d.visual, [lugar]: item }
   },
 }
 
@@ -473,11 +564,8 @@ export async function api(req, res, next) {
       return responder(res, 200, { texto: prova.texto, foto })
     }
     acoes[acao](sala, dia, eu, corpo)
-    // o boneco do perfil é o último que a pessoa vestiu
-    const conta = (acao === 'visual' || acao === 'comprar') && eu.conta && lerConta(eu.conta)
-    if (conta) { conta.visual = eu.visual; salvarContas() }
     if (!sala.pessoas.length) salas.delete(sala.codigo)
-    salvar(); avisar(sala)
+    salvar(); salvarContas(); avisarTodas(sala)
     responder(res, 200, verSala(sala))
   } catch (e) {
     if (!(e instanceof Erro)) console.error(e)
@@ -485,6 +573,7 @@ export async function api(req, res, next) {
   }
 }
 
+migrar()
 faxina()
 // o Vite recarrega este arquivo em desenvolvimento: só a versão mais nova pode varrer e gravar
 clearInterval(globalThis.fokeFaxina)

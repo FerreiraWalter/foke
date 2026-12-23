@@ -119,7 +119,7 @@ export function Sala({ codigo, eu: credencial, ir, esquecer }) {
     }
   }
   async function sair() {
-    if (!confirm('Sair da sala? Você perde seus pontos, moedas e itens.')) return
+    if (!confirm('Sair da sala? Você perde seus pontos no placar dela. Moedas e itens continuam na sua conta.')) return
     if (await tentar('sair')) esquecer()
   }
   const fizeram = sala.pessoas.filter((p) => feitas(p) > 0).length

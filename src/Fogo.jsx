@@ -53,12 +53,14 @@ export function Fogo({ chamas, colunas = 80, linhas = 46, parado = false, soUma 
   const ref = useRef()
   const alvo = useRef(chamas)
   alvo.current = chamas
-  const assinatura = parado || matchMedia('(prefers-reduced-motion: reduce)').matches ? JSON.stringify(chamas) : ''
+  const assinatura = parado ? JSON.stringify(chamas) : ''
 
   useEffect(() => {
     const tela = ref.current
     const ctx = tela.getContext('2d')
     const fixo = assinatura !== ''
+    // com "Reduzir movimento" ligado o fogo continua vivo, só não dispara quando cai lenha
+    const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches
     const calor = new Float32Array(colunas * (linhas + 1))
     const origem = new Uint8Array(colunas * (linhas + 1)) // de que trecho veio cada fagulha
     const niveis = [0, 0, 0, 0, 0]
@@ -74,7 +76,7 @@ export function Fogo({ chamas, colunas = 80, linhas = 46, parado = false, soUma 
       else alvo.current.forEach((c, i) => (donos[LUGARES_NA_RODA[i]] = c))
       for (let t = 0; t < 5; t++) {
         const n = donos[t]?.n ?? 0
-        if (antes[t] !== undefined && n > antes[t]) susto[t] = 1
+        if (antes[t] !== undefined && n > antes[t] && !calmo) susto[t] = 1
         antes[t] = n
         susto[t] *= 0.93
         niveis[t] += (n - niveis[t]) * (direto ? 1 : 0.12 + susto[t] * 0.3)
@@ -150,17 +152,13 @@ export function Fogo({ chamas, colunas = 80, linhas = 46, parado = false, soUma 
       return () => { olho.disconnect(); document.removeEventListener('visibilitychange', voltou); removeEventListener('pageshow', voltou) }
     }
 
-    let quadro
-    let ultimo = 0
-    const rodar = (agora) => {
-      quadro = requestAnimationFrame(rodar)
-      if (agora - ultimo < 60) return
-      ultimo = agora
+    // relógio próprio: o celular pode segurar o requestAnimationFrame para economizar bateria
+    const relogio = setInterval(() => {
+      if (document.hidden) return
       donos = passo()
       pintar(donos)
-    }
-    quadro = requestAnimationFrame(rodar)
-    return () => { cancelAnimationFrame(quadro); olho.disconnect() }
+    }, 64)
+    return () => { clearInterval(relogio); olho.disconnect() }
   }, [assinatura, colunas, linhas])
 
   return <canvas ref={ref} className="fogo" style={{ aspectRatio: `${colunas} / ${linhas}` }} aria-hidden="true" {...props} />
