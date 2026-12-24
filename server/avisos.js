@@ -1,19 +1,21 @@
 // O que vai para o celular, para quem e a que horas.
 import { temaDe } from '../shared/fotos.js'
+import { PONTOS, TODOS_MIN } from '../shared/loja.js'
+import { listar } from '../shared/nomes.js'
 import { placarDe } from '../shared/placar.js'
 import { contasComChave, lerConta, salvarContas } from './contas.js'
-import { hojeEm, lerDias, minutosEm, queimadas } from './dias.js'
+import { hojeEm, lerDias, minutosEm, queimadas, todosFizeram } from './dias.js'
 import { enviar, lerAparelho } from './push.js'
 
 export const TIPOS = ['chamar', 'foto', 'sala', 'placar']
 const MAX_APARELHOS = 8
 const HORA = 60
-const NOITE = 21 * HORA // o fogo ainda não acendeu
+const NOITE = 21 * HORA // quem ainda não fez nada e pode perder a sequência
 const FOTO_DE = 10 * HORA, FOTO_ATE = 20 * HORA
 
-const listar = (nomes) => new Intl.ListFormat('pt-BR').format(nomes)
 const verbo = (nomes, um, varios) => `${listar(nomes)} ${nomes.length > 1 ? varios : um}`
-const dias = (n) => (n === 1 ? '1 dia' : `${n} dias seguidos`)
+/** O prêmio de todos é um por dia: quem já ganhou em outra sala não ganha de novo. */
+const jaGanhou = (p, hoje) => !!lerConta(p.conta)?.ganhos?.[hoje]?.fogo
 
 // ---------- aparelhos: ficam na conta, em conta.aparelhos ----------
 export function ligar(chave, bruto) {
@@ -44,7 +46,8 @@ export const mandarTeste = (aparelho) => enviar(aparelho, { titulo: 'Avisos liga
 // ---------- avisos que nascem do que alguém fez ----------
 /** Como a sala estava antes da ação, para saber o que ela mudou. */
 export const retrato = (sala, dia) => ({
-  aceso: dia.aceso,
+  todos: todosFizeram(dia),
+  ganharam: sala.pessoas.filter((p) => jaGanhou(p, hojeEm(sala.tz))).map((p) => p.id),
   semana: Object.fromEntries(Object.entries(placarDe(sala, hojeEm(sala.tz)).pontos).map(([id, p]) => [id, p.semana])),
   chamados: Object.fromEntries(Object.entries(dia.chamados).map(([id, l]) => [id, l.length])),
 })
@@ -108,21 +111,16 @@ export function depois(acao, sala, dia, eu, corpo, antes, olhando) {
   }
 
   if (acao === 'queimar' && corpo.done) {
-    if (dia.aceso && !antes.aceso) {
-      const { seguidos, parte, lenha } = lerDias(sala, hoje)
-      for (const p of outros) para(p, 'sala', `acendeu:${p.id}`, {
-        titulo: `O fogo acendeu: dia ${seguidos}`,
-        texto: `${eu.nome} fez a que faltava.${parte === 0 && lenha ? ' A sala guardou uma lenha.' : ''}`,
-        tag: 'fogo-' + sala.codigo,
+    const contam = sala.pessoas.filter((p) => !dia.visitas.includes(p.id))
+    const faltam = contam.filter((p) => !queimadas(dia.fogo[p.id]))
+    if (todosFizeram(dia)) {
+      if (!antes.todos) for (const p of outros) para(p, 'sala', `todos:${p.id}`, {
+        titulo: 'Todos fizeram hoje', texto: antes.ganharam.includes(p.id) ? sala.nome || '' : `+${PONTOS.todosFizeram} moedas`, tag: 'todos-' + sala.codigo,
       })
-    } else if (!dia.aceso) {
-      const contam = sala.pessoas.filter((p) => !dia.visitas.includes(p.id))
-      const faltam = contam.filter((p) => !queimadas(dia.fogo[p.id]))
-      if (faltam.length === 1 && contam.length > 1) para(faltam[0], 'sala', `falta:${faltam[0].id}`, {
-        titulo: verbo(contam.filter((p) => p !== faltam[0]).map((p) => p.nome), 'já fez hoje', 'já fizeram hoje'),
-        texto: 'O fogo acende quando você fizer uma.', tag: 'fogo-' + sala.codigo,
-      })
-    }
+    } else if (faltam.length === 1 && contam.length >= TODOS_MIN) para(faltam[0], 'sala', `falta:${faltam[0].id}`, {
+      titulo: verbo(contam.filter((p) => p !== faltam[0]).map((p) => p.nome), 'já fez hoje', 'já fizeram hoje'),
+      texto: jaGanhou(faltam[0], hoje) ? 'Só falta a sua.' : `Com a sua, cada um ganha ${PONTOS.todosFizeram} moedas.`, tag: 'todos-' + sala.codigo,
+    })
     const { pontos } = placarDe(sala, hoje)
     const meus = pontos[eu.id].semana
     for (const p of outros) {
@@ -169,17 +167,13 @@ export function pontual(salas) {
         : { titulo: 'Foto do dia', texto: semFoto.slice(0, 4).map((s) => `${nomes(s)}: ${s.tema}`).join('\n'), tag: 'foto', url: '/', cor: p.cor, horas: 4 })
     }
 
-    const emRisco = naHora('noite', () => NOITE, 60).map((s) => ({ ...s, ...lerDias(s.sala, s.hoje), dia: s.sala.dias[s.hoje] }))
-      .filter(({ seguidos, dia, p }) => seguidos && !dia?.aceso && !dia?.visitas.includes(p.id) && !queimadas(dia?.fogo[p.id]))
-    if (emRisco.length) {
-      const [{ sala, seguidos, lenha, p }] = emRisco
-      mandar(chave, 'sala', {
-        titulo: 'O fogo de hoje não acendeu', cor: p.cor, horas: 3, tag: 'fogo-' + sala.codigo,
-        ...(emRisco.length === 1
-          ? { texto: `${seguidos === 1 ? 'Ontem acendeu' : `São ${dias(seguidos)}`}. ${lenha ? 'Sem acender até meia-noite, queima uma lenha.' : 'Sem acender até meia-noite, volta para o dia 1.'}`, url: `/s/${sala.codigo}` }
-          : { texto: emRisco.slice(0, 4).map((s) => `${nomes(s)}: ${dias(s.seguidos)}`).join('\n'), url: '/' }),
-      })
-    }
+    const [s, ...outras] = naHora('noite', () => NOITE, 60)
+    if (!s || c.feitos?.[s.hoje]) continue
+    const { seguidos, lenha } = lerDias(c.feitos ?? {}, s.hoje)
+    if (seguidos) mandar(chave, 'sala', {
+      titulo: 'Você ainda não fez nada hoje', cor: s.p.cor, horas: 3, tag: 'noite', url: outras.length ? '/' : `/s/${s.sala.codigo}`,
+      texto: `${seguidos === 1 ? 'Ontem você fez' : `São ${seguidos} dias seguidos`}. ${lenha ? 'Sem fazer uma até meia-noite, queima uma lenha.' : 'Sem fazer uma até meia-noite, volta para o dia 1.'}`,
+    })
   }
   if (mudou) salvarContas()
 }

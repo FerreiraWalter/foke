@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
-import { CORES } from '../../shared/loja.js'
+import { CORES, MAX_PESSOAS } from '../../shared/loja.js'
+import { listar } from '../../shared/nomes.js'
 import { verSala } from '../api.js'
 import { Fogo } from '../Fogo.jsx'
-
-export const listar = (nomes) => new Intl.ListFormat('pt-BR').format(nomes)
 
 /** A sala de um link de convite, enquanto a pessoa ainda não faz parte dela. */
 export function useConvite(codigo) {
@@ -12,7 +11,7 @@ export function useConvite(codigo) {
   const buscar = useCallback(() => verSala(codigo).then(setSala).catch((e) => setErro(e.message)), [codigo])
   useEffect(() => { if (codigo) buscar() }, [codigo, buscar])
   const usadas = sala?.pessoas.map((p) => p.cor) ?? []
-  return { sala, erro, usadas, cheia: usadas.length >= 5, buscar }
+  return { sala, erro, usadas, cheia: usadas.length >= MAX_PESSOAS, fechada: sala?.fechada, buscar }
 }
 
 const LARGA = matchMedia('(min-width: 700px)')
@@ -29,7 +28,7 @@ export function useLarga() {
 
 /** Fundo das telas de fora da sala: título à esquerda, formulário à direita e o fogo no chão. Com `topo` (o perfil), sem o fogo. */
 export function Moldura({ codigo, convite, cor = 'ferrugem', topo, children }) {
-  const { sala, cheia, erro } = convite
+  const { sala, cheia, erro, fechada } = convite
   const larga = useLarga()
   const chamas = codigo && sala
     ? [...sala.pessoas.map((p) => ({ cor: p.cor, n: 1.2 })), ...(cheia ? [] : [{ cor, n: 3 }])]
@@ -39,10 +38,11 @@ export function Moldura({ codigo, convite, cor = 'ferrugem', topo, children }) {
       {topo ?? (
         <section className="abertura">
           <h1 className={codigo ? '' : 'marca'}>
-            {!codigo ? 'FOKE' : cheia ? 'Essa sala já tem 5 pessoas'
+            {!codigo ? 'FOKE' : fechada === 'removido' ? 'O admin removeu você desta sala' : fechada ? 'Sala privada' : cheia ? `Essa sala já tem ${MAX_PESSOAS} pessoas`
               : sala ? `${listar(sala.pessoas.map((p) => p.nome))} ${sala.pessoas.length > 1 ? 'estão' : 'está'} te esperando` : 'Convite'}
           </h1>
-          <p>{sala?.nome && <b>{sala.nome}. </b>}Crie uma sala, chame até 4 pessoas e dispute quem é mais constante.</p>
+          {!fechada ? <p>{sala?.nome && <b>{sala.nome}. </b>}Crie uma sala, chame até {MAX_PESSOAS - 1} pessoas e dispute quem é mais constante.</p>
+            : fechada === 'privada' && <p>Só abre para quem já está nela.</p>}
           {codigo && erro && <p className="erro" role="alert">{erro}</p>}
         </section>
       )}

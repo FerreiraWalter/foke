@@ -45,3 +45,30 @@ export function fita(pts, larg, passos = 60) {
 export const lado = (q, e) => `${n1(q.x + q.nx * q.w * e)} ${n1(q.y + q.ny * q.w * e)}`
 /** Área da fita entre dois lados (-1 a 1). */
 export const area = (f, a, b) => 'M' + f.map((q) => lado(q, a)).join('L') + 'L' + [...f].reverse().map((q) => lado(q, b)).join('L') + 'z'
+/** Pontos à mesma distância uns dos outros ao longo da curva, com a inclinação de cada um: contas, elos, flores. */
+export function aoLongo(pts, n, de = 0, ate = 1) {
+  const f = fita(pts, () => 1, 160), s = [0]
+  for (let k = 1; k < f.length; k++) s.push(s[k - 1] + Math.hypot(f[k].x - f[k - 1].x, f[k].y - f[k - 1].y))
+  return vezes(n, (k) => {
+    const alvo = s.at(-1) * (de + (ate - de) * (k / (n - 1)))
+    const { x, y, nx, ny } = f[Math.max(0, s.findIndex((v) => v >= alvo - 1e-6))]
+    return { x: n1(x), y: n1(y), g: n1((Math.atan2(-nx, ny) * 180) / Math.PI) }
+  })
+}
+/** Dentes ao longo de uma gengiva. `s` 1 aponta para baixo, -1 para cima; `inclina` puxa a ponta para o fim da curva. */
+export const dentes = (pts, n, alto, larg, s, inclina = 0, raiz = 1.5) => {
+  const f = fita(pts, () => 1, 120)
+  return vezes(n, (k) => {
+    const t = (k + 0.5) / n, q = f[Math.round(t * 120)], h = alto(t, k), w = larg(t) / 2
+    const pt = (a, b) => `${n1(q.x + q.ny * a + q.nx * b * s)} ${n1(q.y - q.nx * a + q.ny * b * s)}`
+    return { d: `M${pt(-w, -raiz)}Q${pt(-w * 0.75, h * 0.55)} ${pt(inclina * h, h)}Q${pt(w * 0.95, h * 0.5)} ${pt(w, -raiz)}z`, luz: `M${pt(w * 0.25, -raiz)}Q${pt(w * 0.4, h * 0.5)} ${pt(inclina * h, h)}Q${pt(w * 0.95, h * 0.5)} ${pt(w, -raiz)}z` }
+  })
+}
+/** Traço sem preenchimento, de ponta redonda. */
+export const fio = (stroke, strokeWidth) => ({ fill: 'none', stroke, strokeWidth, strokeLinecap: 'round', strokeLinejoin: 'round' })
+/** "Acaso" fixo de 0 a 1: o desenho não muda a cada render. */
+export const sorte = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5; return v - Math.floor(v) }
+/** Muitos pontinhos que andam sem fim custam caro um a um: aqui viram poucas camadas, cada uma desenhada duas vezes para emendar. */
+export const camadas = (n, total, passo) => vezes(n, (c) => ({ c, ks: vezes(total, (k) => k).filter((k) => k % n === c), copias: [0, -passo] }))
+/** Movimento de fundo: `nome` é um dos m-* do estilo.css, e só anda onde o fundo está `vivo`. */
+export const mexe = (nome, t, resto = {}) => ({ className: 'm-' + nome, style: { '--t': t + 's', ...resto } })

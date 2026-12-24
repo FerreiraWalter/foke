@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ATIVIDADES, ICONES_LIVRES, Icone } from './icones.jsx'
 
-/** Mexer nas 3 de hoje. Mudar texto ou ícone mantém a atividade feita; pegar outra começa do zero. */
+/** Mexer nas 3 atividades, a partir de hoje. Mudar texto ou ícone mantém a atividade feita; pegar outra começa do zero. */
 export function Editar({ atuais, salvar, voltar }) {
   // `de` é a posição original: enquanto existir, ainda é a mesma atividade
   const [linhas, setLinhas] = useState(() => atuais.map(({ icone, texto }, de) => ({ icone, texto, de })))
@@ -26,7 +26,7 @@ export function Editar({ atuais, salvar, voltar }) {
 
   return (
     <form className="editar" onSubmit={enviar} aria-labelledby="t-editar">
-      <h2 id="t-editar">Suas 3 de hoje</h2>
+      <h2 id="t-editar">Suas 3 atividades</h2>
       <ul>
         {linhas.map((l, i) => {
           const feita = atuais[l.de]?.done

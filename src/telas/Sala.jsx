@@ -1,41 +1,33 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CORES } from '../../shared/loja.js'
+import { CORES, MAX_PESSOAS, PONTOS, TODOS_MIN } from '../../shared/loja.js'
+import { listar } from '../../shared/nomes.js'
 import { agir as pedir, verSala } from '../api.js'
 import { ConviteAvisos } from '../Avisos.jsx'
 import { Boneco, Retrato } from '../Boneco.jsx'
 import { Editar } from '../Editar.jsx'
-import { Fogo, LUGARES_NA_RODA } from '../Fogo.jsx'
+import { Fogo } from '../Fogo.jsx'
 import { FotoDoDia, Fogos } from '../FotoDoDia.jsx'
 import { Fundo } from '../Fundo.jsx'
 import { Icone } from '../icones.jsx'
 import { Lenha } from '../Lenha.jsx'
 import { Placar } from '../Placar.jsx'
 import { Acesso, Mostrar, Ver } from '../provas.jsx'
+import { Roda } from '../Roda.jsx'
 import { Tarefas } from '../Tarefas.jsx'
+import { Admin } from './Admin.jsx'
 import { Camarim } from './Camarim.jsx'
-import { listar } from './Moldura.jsx'
 import { Escolha } from './Escolha.jsx'
+import { Perfil } from './Perfil.jsx'
 
 const feitas = (p) => p.picks?.filter((x) => x.done).length ?? 0
 const calmo = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
-// Sete bolinhas: os últimos seis dias e hoje, que enche conforme a sala faz a sua parte.
-function Semana({ sala, fizeram }) {
-  const passado = Object.fromEntries(sala.historico.map((h) => [h.data, h]))
-  const dias = [6, 5, 4, 3, 2, 1, 0].map((n) => {
-    const d = new Date(sala.hoje + 'T12:00:00Z')
-    d.setUTCDate(d.getUTCDate() - n)
-    return { data: d.toISOString().slice(0, 10), letra: 'DSTQQSS'[d.getUTCDay()], hoje: n === 0 }
-  })
-  return (
-    <ol className="semana" aria-hidden="true">
-      {dias.map((d) => {
-        const parte = d.hoje ? fizeram / sala.pessoas.length : passado[d.data]?.aceso ? 1 : 0
-        return <li key={d.data} className={d.hoje ? 'hoje' : !passado[d.data] ? 'antes' : passado[d.data].salvo ? 'salvo' : ''}><i style={{ '--p': parte }} />{d.letra}</li>
-      })}
-    </ol>
-  )
-}
+// Os meus últimos seis dias e hoje.
+const Semana = ({ dias }) => (
+  <ol className="semana" aria-hidden="true">
+    {dias.map((d, i) => <li key={d.data} className={i === 6 ? 'hoje' : d.salvo ? 'salvo' : ''}><i style={{ '--p': d.fez ? 1 : 0 }} />{'DSTQQSS'[new Date(d.data + 'T12:00:00Z').getUTCDay()]}</li>)}
+  </ol>
+)
 
 export function Sala({ codigo, eu: credencial, ir, esquecer, pedido, atendido }) {
   const [sala, setSala] = useState(null)
@@ -43,6 +35,8 @@ export function Sala({ codigo, eu: credencial, ir, esquecer, pedido, atendido })
   const [aviso, setAviso] = useState('')
   const [trocando, setTrocando] = useState(false)
   const [camarim, setCamarim] = useState(null)
+  const [opcoes, setOpcoes] = useState(false)
+  const [perfil, setPerfil] = useState(null) // de quem
   const [folha, setFolha] = useState(null) // { quem, i, editar }; i 'dia' é a foto do dia
   const refFogo = useRef()
   const refJanela = useRef()
@@ -95,14 +89,16 @@ export function Sala({ codigo, eu: credencial, ir, esquecer, pedido, atendido })
     atendido()
   }, [pronta, pedido])
 
-  // a sala acabou de ganhar uma lenha
-  const nLenha = sala?.lenha.tem
-  const lenhaAntes = useRef(null)
+  // acabei de guardar uma lenha, ou a sala inteira fez
+  const nLenha = sala?.meus?.lenha.tem
+  const premio = sala?.meus && sala.todos && sala.meus.premioPago
+  const antes = useRef(null)
   useEffect(() => {
     if (nLenha === undefined) return
-    if (lenhaAntes.current !== null && nLenha > lenhaAntes.current) setAviso('7 dias acesos. A sala guardou uma lenha.')
-    lenhaAntes.current = nLenha
-  }, [nLenha])
+    if (antes.current && nLenha > antes.current.nLenha) setAviso('7 dias seguidos. Você guardou uma lenha.')
+    else if (antes.current && premio && !antes.current.pago) setAviso(`Todos fizeram hoje: +${PONTOS.todosFizeram} moedas`)
+    antes.current = { nLenha, pago: sala.meus.premioPago }
+  }, [nLenha, premio])
 
   useEffect(() => {
     if (!aviso) return
@@ -119,11 +115,13 @@ export function Sala({ codigo, eu: credencial, ir, esquecer, pedido, atendido })
     try { await agir(acao, dados); return true } catch (e) { setAviso(e.message); return false }
   }
 
-  if (!sala || !eu) {
-    const texto = sala ? 'Você não está mais nessa sala.' : erro
+  // `meus` só vem para quem está com a conta aberta: sem ele, a sessão acabou com a sala na tela
+  const semSessao = eu && !sala.meus
+  if (!sala || !eu || semSessao) {
+    const texto = !sala ? erro : semSessao ? 'Sua sessão acabou. Entre de novo.' : sala.fechada === 'removido' ? 'O admin removeu você desta sala.' : 'Você não está mais nessa sala.'
     return (
       <main className="vazio">
-        {texto ? <><p>{texto}</p><button className="botao" onClick={sala ? esquecer : () => ir(null)}>Ir para o começo</button></> : <p>Abrindo a sala…</p>}
+        {texto ? <><p>{texto}</p><button className="botao" onClick={sala && !semSessao ? esquecer : () => ir(null)}>{semSessao ? 'Entrar' : 'Ir para o começo'}</button></> : <p>Abrindo a sala…</p>}
       </main>
     )
   }
@@ -137,14 +135,19 @@ export function Sala({ codigo, eu: credencial, ir, esquecer, pedido, atendido })
       if (e.name !== 'AbortError') setAviso(`Copie o código: ${codigo}`)
     }
   }
+  const souAdmin = sala.admin === eu.id
+  const herdeiro = souAdmin && sala.pessoas.find((p) => p !== eu)
   async function sair() {
-    if (!confirm('Sair da sala? Você perde seus pontos no placar dela. Moedas e itens continuam na sua conta.')) return
+    if (!confirm(`Sair da sala? Você perde seus pontos no placar dela. Moedas e itens continuam na sua conta.${herdeiro ? ` O admin passa a ser ${herdeiro.nome}.` : ''}`)) return
     if (await tentar('sair')) esquecer()
   }
+  const { meus } = sala
   const fizeram = sala.pessoas.filter((p) => feitas(p) > 0).length
-  const vagos = 5 - sala.pessoas.length
+  const vagos = MAX_PESSOAS - sala.pessoas.length
   const quemChamou = sala.pessoas.filter((p) => eu.chamados.includes(p.id)).map((p) => p.nome)
 
+  const verPerfil = (id) => (id === eu.id ? setCamarim('chama') : setPerfil(id))
+  const doPerfil = sala.pessoas.find((p) => p.id === perfil)
   const dono = folha && sala.pessoas.find((p) => p.id === folha.quem)
   const doDia = folha?.i === 'dia'
   const pick = doDia ? dono && { texto: sala.tema, icone: 'camera', done: true, prova: dono.fotoDoDia } : dono?.picks?.[folha.i]
@@ -156,10 +159,9 @@ export function Sala({ codigo, eu: credencial, ir, esquecer, pedido, atendido })
     if (ganhou > 0) setAviso(`+${ganhou} moedas`)
   }
   const fotoDoDia = (
-    <FotoDoDia sala={sala} eu={eu} convidar={convidar} pedir={(para) => tentar('pedir', { para })} trancada={() => setAviso('Mande a sua para ver.')}
-      mandar={() => setFolha({ quem: eu.id, i: 'dia', editar: true })} ver={(quem) => setFolha({ quem, i: 'dia' })} />
+    <FotoDoDia sala={sala} eu={eu} convidar={sala.privada ? null : convidar} pedir={(para) => tentar('pedir', { para })} trancada={() => setAviso('Mande a sua para ver.')}
+      mandar={() => setFolha({ quem: eu.id, i: 'dia', editar: true })} ver={(quem) => setFolha({ quem, i: 'dia' })} perfil={verPerfil} />
   )
-  const naRoda = LUGARES_NA_RODA.reduce((r, lugar, i) => { r[lugar] = sala.pessoas[i]; return r }, Array(5).fill(null))
 
   return (
     <Acesso value={acesso}>
@@ -169,25 +171,22 @@ export function Sala({ codigo, eu: credencial, ir, esquecer, pedido, atendido })
           <div className="nome-sala">
             <button className="menu" onClick={() => ir(null)} aria-label="Voltar para minhas salas"><Icone nome="voltar" tam={20} /></button>
             <Editavel key={'n' + sala.nome} rotulo="Nome da sala" dica="Dê um nome pra sala" max={24} valor={sala.nome} salvar={(texto) => tentar('nomear', { texto })} />
+            {souAdmin && <button className="menu" onClick={() => setOpcoes(true)} aria-label="Opções da sala"><Icone nome="opcoes" tam={22} /></button>}
           </div>
-          <h1>Dia {sala.sequencia + (sala.aceso ? 0 : 1)}</h1>
-          <Semana sala={sala} fizeram={fizeram} />
+          <h1>Dia {meus.seguidos + (meus.aceso ? 0 : 1)}</h1>
+          <Semana dias={meus.semana} />
           <button className="foto" onClick={() => setCamarim('chama')} aria-label="Abrir perfil e loja"><Retrato tam={52} visual={eu.visual} /></button>
-          {sala.lenha.salvouOntem && <p className="salvou">Ontem não acendeu. Uma lenha queimou e os {sala.sequencia - (sala.aceso ? 1 : 0)} dias continuam.</p>}
+          {meus.salvouOntem && <p className="salvou">Ontem você não fez nenhuma. Uma lenha queimou e a sequência continua.</p>}
         </header>
-        <div ref={refFogo}><Fogo chamas={sala.pessoas.map((p) => ({ cor: p.cor, n: feitas(p) }))} /></div>
-        <Lenha lenha={sala.lenha} />
-        <div className="sentados">
-          {naRoda.map((p, i) => p
-            ? <span key={p.id} title={p.nome}><Retrato tam={44} visual={p.visual} apagado={!feitas(p)} /></span>
-            : <button key={i} onClick={convidar} aria-label="Convidar alguém"><Icone nome="mais" tam={20} /></button>)}
-        </div>
-        <p className="so-leitor" aria-live="polite">{fizeram} de {sala.pessoas.length} já fizeram algo hoje.</p>
+        <Roda sala={sala} eu={eu} refFogo={refFogo} verPerfil={verPerfil} convidar={sala.privada ? null : convidar} />
+        <p className={sala.pessoas.length < TODOS_MIN ? 'so-leitor' : 'juntos'} aria-live="polite">
+          {sala.todos ? 'Todos fizeram hoje.' : <><b>{fizeram} de {sala.pessoas.length}</b> fizeram hoje.{sala.pessoas.length >= TODOS_MIN && !meus.premioPago && <> <span>Se todos fizerem, +{PONTOS.todosFizeram} moedas.</span></>}</>}
+        </p>
 
         {!eu.picks ? (
           <>
             {fotoDoDia}
-            <Escolha ultimas={eu.ultimas} onSalvar={async (picks) => { if (await tentar('escolher', { picks })) setTrocando(false) }} />
+            <Escolha onSalvar={async (picks) => { if (await tentar('escolher', { picks })) setTrocando(false) }} />
           </>
         ) : trocando ? (
           <>
@@ -196,8 +195,11 @@ export function Sala({ codigo, eu: credencial, ir, esquecer, pedido, atendido })
           </>
         ) : (
           <>
-            <Tarefas picks={eu.picks} mudar={(i, done) => tentar('queimar', { i, done })} mostrar={(i) => setFolha({ quem: eu.id, i, editar: true })} ver={(i) => setFolha({ quem: eu.id, i })} refFogo={refFogo} lugar={sala.pessoas.indexOf(eu)} />
-            <button className="link" onClick={() => setTrocando(true)}>Editar atividades</button>
+            <Tarefas picks={eu.picks} mudar={(i, done) => tentar('queimar', { i, done })} mostrar={(i) => setFolha({ quem: eu.id, i, editar: true })} ver={(i) => setFolha({ quem: eu.id, i })} refFogo={refFogo} />
+            <div className="minhas">
+              <button className="link" onClick={() => setTrocando(true)}>Editar atividades</button>
+              <Lenha lenha={meus.lenha} />
+            </div>
             {fotoDoDia}
             <ConviteAvisos />
           </>
@@ -207,7 +209,7 @@ export function Sala({ codigo, eu: credencial, ir, esquecer, pedido, atendido })
       <aside className="messenger">
         <div className="perfil">
           <button className="capa" onClick={() => setCamarim('chama')} aria-label="Abrir perfil e loja">
-            <Fundo nome={eu.visual.fundo} />
+            <Fundo nome={eu.visual.fundo} vivo />
             <Boneco visual={eu.visual} />
           </button>
           <h2>{eu.nome}</h2>
@@ -217,17 +219,17 @@ export function Sala({ codigo, eu: credencial, ir, esquecer, pedido, atendido })
 
         {quemChamou.length > 0 && !feitas(eu) && <p className="chamado"><Icone nome="chamar" tam={22} />{listar(quemChamou)} {quemChamou.length > 1 ? 'chamaram' : 'chamou'} sua atenção.</p>}
 
-        <Placar sala={sala} eu={eu} chamar={(para) => tentar('chamar', { para })} ver={(quem, i) => setFolha({ quem, i })} />
-        {vagos > 0 && <p className="vagos">{vagos === 1 ? '1 lugar vago' : `${vagos} lugares vagos`}. Código da sala: <b>{codigo}</b></p>}
+        <Placar sala={sala} eu={eu} chamar={(para) => tentar('chamar', { para })} ver={(quem, i) => setFolha({ quem, i })} perfil={verPerfil} />
+        {sala.privada ? <p className="vagos">Sala privada.</p> : vagos > 0 && <p className="vagos">{vagos === 1 ? '1 lugar vago' : `${vagos} lugares vagos`}. Código da sala: <b>{codigo}</b>{sala.pessoas.length >= 5 && <button className="link" onClick={convidar}>Convidar</button>}</p>}
 
         {sala.historico.length > 0 && (
           <details open className="grupo">
             <summary>Dias anteriores</summary>
             <div className="album">
               {sala.historico.map((h) => (
-                <figure key={h.data} className={h.aceso ? '' : h.salvo ? 'salvo' : 'cinza'}>
+                <figure key={h.data} className={h.chamas.some((c) => c.n) ? '' : 'cinza'}>
                   <Fogo parado colunas={25} linhas={18} chamas={h.chamas} />
-                  <figcaption>{h.data.slice(8)}/{h.data.slice(5, 7)}{!h.aceso && <span className="so-leitor">{h.salvo ? ' salvo pela lenha' : ' não acendeu'}</span>}</figcaption>
+                  <figcaption>{h.data.slice(8)}/{h.data.slice(5, 7)}{!h.chamas.some((c) => c.n) && <span className="so-leitor"> ninguém fez</span>}</figcaption>
                 </figure>
               ))}
             </div>
@@ -236,7 +238,9 @@ export function Sala({ codigo, eu: credencial, ir, esquecer, pedido, atendido })
       </aside>
 
       {camarim && <Camarim eu={eu} abaInicial={camarim} ocupadas={Object.fromEntries(sala.pessoas.filter((p) => p !== eu).map((p) => [p.cor, p.nome]))} agir={agir} fechar={() => setCamarim(null)}
-        convidar={vagos ? convidar : null} sair={sair} inicio={() => ir(null)} Recado={Recado} />}
+        convidar={vagos && !sala.privada ? convidar : null} sair={sair} inicio={() => ir(null)} Recado={Recado} />}
+      {opcoes && souAdmin && <Admin sala={sala} eu={eu} agir={agir} fechar={() => setOpcoes(false)} />}
+      {doPerfil && <Perfil key={'perfil' + perfil} pessoa={doPerfil} admin={doPerfil.id === sala.admin} fechar={() => setPerfil(null)} />}
       {pick?.done && (folha.editar
         ? <Mostrar key="editar" pick={pick} soFoto={doDia} fechar={() => setFolha(null)} salvar={(d) => (doDia ? mandarFoto({ foto: d.foto }) : agir('prova', { i: folha.i, ...d }))} />
         : pick.prova && <Ver key={'ver' + pick.prova.id} pessoa={dono} pick={pick} meu={dono === eu} fechar={() => setFolha((f) => (f?.editar ? f : null))}

@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react'
-import { LUGARES_NA_RODA } from './Fogo.jsx'
 import { Icone } from './icones.jsx'
 import { Miniatura } from './provas.jsx'
 
@@ -9,16 +8,17 @@ const pintou = () => new Promise((r) => setTimeout(r, 60))
 const vibrar = (ms) => navigator.vibrate?.(ms)
 
 /** picks: [{ icone, texto, done, prova }]. mudar(i, done) devolve uma promessa. */
-export function Tarefas({ picks, mudar, mostrar, ver, refFogo, lugar }) {
+/** refFogo: { tela, lugar }, o desenho do fogo e onde a minha chama está na largura dele, de 0 a 1. */
+export function Tarefas({ picks, mudar, mostrar, ver, refFogo }) {
   return (
     <div className="tarefas">
-      {picks.map((p, i) => <Peca key={i} p={p} mudar={(done) => mudar(i, done)} mostrar={() => mostrar(i)} ver={() => ver(i)} refFogo={refFogo} lugar={lugar} />)}
+      {picks.map((p, i) => <Peca key={i} p={p} mudar={(done) => mudar(i, done)} mostrar={() => mostrar(i)} ver={() => ver(i)} refFogo={refFogo} />)}
     </div>
   )
 }
 
 /** A tarefa é uma peça: arrasta (ou toca) e ela voa para o seu trecho do fogo. */
-function Peca({ p, mudar, mostrar, ver, refFogo, lugar }) {
+function Peca({ p, mudar, mostrar, ver, refFogo }) {
   const peca = useRef()
   const inicio = useRef(null)
   const [voando, setVoando] = useState(false)
@@ -28,9 +28,9 @@ function Peca({ p, mudar, mostrar, ver, refFogo, lugar }) {
     setVoando(true)
     const fogo = refFogo.current
     if (fogo && !calmo()) {
-      const f = fogo.getBoundingClientRect()
+      const f = fogo.tela.getBoundingClientRect()
       const c = peca.current.parentElement.getBoundingClientRect()
-      const x = f.left + (f.width * (LUGARES_NA_RODA[lugar] + 0.5)) / 5 - (c.left + c.width / 2)
+      const x = f.left + f.width * fogo.lugar - (c.left + c.width / 2)
       const y = f.bottom - f.height * 0.14 - (c.top + c.height / 2)
       await peca.current.animate([
         { transform: `translate(${dx}px, ${dy}px) scale(1.06)`, easing: 'cubic-bezier(.2,.7,.4,1)' },

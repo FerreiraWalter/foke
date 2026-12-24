@@ -3,7 +3,7 @@ import { avisos as pedir } from './api.js'
 import { desligarAvisos, estadoDosAvisos, ligarAvisos } from './avisos.js'
 import { Icone } from './icones.jsx'
 
-const TIPOS = [['chamar', 'Chamar atenção'], ['foto', 'Foto do dia'], ['sala', 'Fogo da sala'], ['placar', 'Placar']]
+const TIPOS = [['chamar', 'Chamar atenção'], ['foto', 'Foto do dia'], ['sala', 'Fogo e sala'], ['placar', 'Placar']]
 const FECHADO = 'foke:avisos-fechado'
 
 function useAvisos() {
@@ -29,7 +29,7 @@ function useAvisos() {
 const Instalar = () => <p className="como">No iPhone os avisos só chegam no app instalado. No Safari, toque em Compartilhar e em Adicionar à Tela de Início. Depois abra o FOKE por lá e ative.</p>
 const Bloqueado = () => <p className="como">Os avisos do FOKE estão bloqueados nas configurações deste aparelho.</p>
 
-const Chave = ({ nome, ligada, mudar, ...p }) => (
+export const Chave = ({ nome, ligada, mudar, ...p }) => (
   <button type="button" className="chave" role="switch" aria-checked={ligada} onClick={mudar} {...p}>{nome}<i aria-hidden="true" /></button>
 )
 

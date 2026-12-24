@@ -49,7 +49,7 @@ async function reduzir(arquivo) {
   throw new Error('Essa foto é grande demais.')
 }
 
-function Folha({ fechar, rotulo, children }) {
+export function Folha({ fechar, rotulo, children }) {
   const ref = useRef()
   useEffect(() => { ref.current.showModal() }, [])
   return (

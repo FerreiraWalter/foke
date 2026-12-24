@@ -1,5 +1,5 @@
 // Luminárias de lava, uma de cada lado do boneco, e duas menores na ponta da prateleira.
-import { vezes } from './traco.js'
+import { mexe, vezes } from './traco.js'
 
 const fio = (stroke, strokeWidth) => ({ fill: 'none', stroke, strokeWidth, strokeLinecap: 'round', strokeLinejoin: 'round' })
 const TINTA = '#14041d'
@@ -22,7 +22,7 @@ const Lampada = ({ x, y = 90, e = 1, tipo, forma, id }) => {
     <path d={VIDRO} fill={u('l')} />
     <g clipPath={`url(#${id}v)`}>
       <path d="M-16-22h32v-16h-32z" fill={u('b')} />
-      <path d={sobe} fill={u('c')} />{soltas.map(([a, b, rx, ry, g]) => <g key={b} transform={`translate(${a} ${b}) rotate(${g})`}><ellipse rx={rx} ry={ry} fill={u('c')} /><ellipse cx={-rx * 0.35} cy={-ry * 0.4} rx={rx * 0.28} ry={ry * 0.2} fill={c.brilho} opacity=".9" /></g>)}
+      <path d={sobe} fill={u('c')} />{soltas.map(([a, b, rx, ry, g]) => <g key={b} {...mexe('vai', 5 + rx, { '--y': `${b < -55 ? 16 : -14}px`, '--x': `${-a / 2}px` })}><g transform={`translate(${a} ${b}) rotate(${g})`}><ellipse rx={rx} ry={ry} fill={u('c')} /><ellipse cx={-rx * 0.35} cy={-ry * 0.4} rx={rx * 0.28} ry={ry * 0.2} fill={c.brilho} opacity=".9" /></g></g>)}
       <path d="M4-74h6l7 52h-7z" fill="#000" opacity=".16" /><path d="M-6.500-70L-11-28" {...fio('#fff', 2)} opacity=".6" /><path d="M8.500-68l2.400 18" {...fio('#fff', 1)} opacity=".45" />
     </g>
     <path d={VIDRO} fill="none" stroke={TINTA} strokeWidth="1.300" />

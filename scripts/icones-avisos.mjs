@@ -26,12 +26,13 @@ function png(lado, cor) {
 /** Quanto cada ponto cobre o pixel, com a borda suave. */
 const cobre = (x, y, [px, py, r], e = 1) => Math.min(1, Math.max(0, (r - Math.hypot(x - px, y - py)) * e + 0.5))
 
-for (const [nome, { base }] of Object.entries(CORES)) {
-  const cor = [1, 3, 5].map((i) => parseInt(base.slice(i, i + 2), 16))
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+for (const [nome, { base, ponta = base }] of Object.entries(CORES)) {
+  const cor = rgb(base), alto = rgb(ponta)
   writeFileSync(new URL(`../public/avisos/${nome}.png`, import.meta.url), png(192, (x, y) => {
     const n = PONTOS.findIndex((p) => cobre(x, y, p) > 0)
     const k = n < 0 ? 0 : cobre(x, y, PONTOS[n])
-    return [...(n === PONTOS.length - 1 ? [255, 255, 255] : cor).map((v) => Math.round(v * k)), 255]
+    return [...(n === PONTOS.length - 1 ? [255, 255, 255] : n < 3 ? alto : cor).map((v) => Math.round(v * k)), 255]
   }))
 }
 // ocupa a área toda: na barra do Android ela aparece bem pequena

@@ -1,12 +1,21 @@
 import { CORES } from '../shared/loja.js'
+import { Icone } from './icones.jsx'
 import { useLarga } from './telas/Moldura.jsx'
 
 const chave = (d) => d.toLocaleDateString('en-CA')
 const mes = (d) => d.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')
 
+/** Os dias seguidos de alguém. Fica apagado enquanto falta fazer a de hoje. */
+export const Foguinho = ({ n, aceso, cor, tam }) => (
+  <span className="foguinho" style={{ '--c': aceso ? CORES[cor].base : '#5c5852' }}>
+    <Icone nome="fogo" tam={tam} /><b>{n}</b><span className="so-leitor"> {n === 1 ? 'dia seguido' : 'dias seguidos'}{aceso ? '' : ', falta hoje'}</span>
+  </span>
+)
+
 /** Um bloquinho por dia, uma coluna por semana (de segunda a domingo). Mais atividades, cor mais forte. */
-export function Dias({ feitos, cor }) {
-  const semanas = useLarga() ? 26 : 18
+export function Dias({ feitos, cor, semanas: fixas }) {
+  const larga = useLarga()
+  const semanas = fixas ?? (larga ? 26 : 18)
   const hoje = new Date()
   hoje.setHours(12, 0, 0, 0) // meio-dia: a troca de horário de verão não pula nem repete dia
   const inicio = new Date(hoje)

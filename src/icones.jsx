@@ -1,6 +1,6 @@
 // Ícones da família Phosphor, peso cheio.
 import {
-  BarbellIcon, BellRingingIcon, BicycleIcon, BookOpenTextIcon, BroomIcon, CameraIcon, CaretLeftIcon, CheckIcon, CodeIcon, CookingPotIcon, CrownIcon, DeviceMobileSlashIcon, DogIcon, EyeClosedIcon, EyeIcon, FireIcon, GuitarIcon, HandsPrayingIcon, HouseIcon, LightningIcon,
+  BarbellIcon, BellRingingIcon, BicycleIcon, BookOpenTextIcon, BroomIcon, CameraIcon, CaretLeftIcon, CheckIcon, CodeIcon, CookingPotIcon, CrownIcon, DeviceMobileSlashIcon, DogIcon, EyeClosedIcon, EyeIcon, FireIcon, GearSixIcon, GuitarIcon, HandsPrayingIcon, HouseIcon, LightningIcon, LockKeyIcon,
   MoonStarsIcon, OrangeSliceIcon, PaintBrushIcon, PersonSimpleTaiChiIcon, PhoneCallIcon, PiggyBankIcon, PillIcon, PintGlassIcon, PlusIcon, PottedPlantIcon, BathtubIcon, SignOutIcon,
   SneakerMoveIcon, StorefrontIcon, StudentIcon, ToothIcon, TranslateIcon, TrashIcon, UserPlusIcon, WrenchIcon, XIcon,
 } from '@phosphor-icons/react'
@@ -10,7 +10,7 @@ const CHEIOS = {
   fosforo: LightningIcon, agua: PintGlassIcon, andar: SneakerMoveIcon, bici: BicycleIcon, cachorro: DogIcon, cozinhar: CookingPotIcon, fruta: OrangeSliceIcon, dormir: MoonStarsIcon,
   respirar: PersonSimpleTaiChiIcon, rezar: HandsPrayingIcon, remedio: PillIcon, dente: ToothIcon, banho: BathtubIcon, arrumar: BroomIcon, conserto: WrenchIcon, planta: PottedPlantIcon,
   ligar: PhoneCallIcon, musica: GuitarIcon, desenhar: PaintBrushIcon, idioma: TranslateIcon, codigo: CodeIcon, dinheiro: PiggyBankIcon,
-  loja: StorefrontIcon, convidar: UserPlusIcon, sair: SignOutIcon, chamar: BellRingingIcon, coroa: CrownIcon, camera: CameraIcon, fogo: FireIcon, lixo: TrashIcon, casa: HouseIcon, olho: EyeIcon,
+  loja: StorefrontIcon, convidar: UserPlusIcon, sair: SignOutIcon, chamar: BellRingingIcon, coroa: CrownIcon, camera: CameraIcon, fogo: FireIcon, lixo: TrashIcon, casa: HouseIcon, olho: EyeIcon, opcoes: GearSixIcon, cadeado: LockKeyIcon,
 }
 const FINOS = { certo: CheckIcon, fechar: XIcon, mais: PlusIcon, voltar: CaretLeftIcon, olhofechado: EyeClosedIcon }
 

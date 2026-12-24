@@ -1,19 +1,29 @@
 import { useEffect, useRef } from 'react'
 import { CORES } from '../shared/loja.js'
 
-// O fogo é uma matriz de pontos com 5 trechos, um por lugar na roda.
+// O fogo é uma matriz de pontos com um trecho por lugar na roda: 5, ou mais quando a sala passa disso.
 // Cada trecho sobe conforme a pessoa queima as atividades; lugar vago é buraco.
-export const LUGARES_NA_RODA = [2, 1, 3, 0, 4] // quem chega primeiro fica no meio
+/** Em que trecho, de n, fica cada pessoa por ordem de chegada: quem chega primeiro fica no meio. */
+export function doMeio(n) {
+  const longe = (i) => Math.abs(i - (n - 1) / 2)
+  return Array.from({ length: n }, (_, i) => i).sort((a, b) => longe(a) - longe(b) || a - b)
+}
 const PERFIL = [0.66, 0.88, 1, 0.84, 0.62]
+/** A altura do contorno da fogueira no trecho t de n. */
+const contorno = (t, n) => {
+  const p = (t / (n - 1)) * 4, i = Math.min(3, Math.floor(p))
+  return PERFIL[i] + (PERFIL[i + 1] - PERFIL[i]) * (p - i)
+}
 const ALCANCE = [0.05, 0.4, 0.66, 0.97]
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
 const PALETA = Object.fromEntries(Object.entries(CORES).map(([k, c]) => {
-  const base = rgb(c.base)
-  // 8 tons: do carvão até quase branco na raiz da chama
+  const base = rgb(c.base), ponta = rgb(c.ponta ?? c.base)
+  // 8 tons: do carvão até quase branco na raiz da chama. A de duas cores troca de uma para a outra no caminho.
   return [k, Array.from({ length: 8 }, (_, i) => {
     const q = i / 7
-    const v = base.map((b) => (q < 0.7 ? b * (0.35 + q * 0.93) : b + (255 - b) * (q - 0.7) * 1.9))
+    const t = Math.min(1, Math.max(0, (q - 0.38) / 0.3))
+    const v = base.map((b, e) => ponta[e] + (b - ponta[e]) * t).map((b) => (q < 0.7 ? b * (0.35 + q * 0.93) : b + (255 - b) * (q - 0.7) * 1.9))
     return v.map((n) => Math.round(Math.min(255, n)))
   })]
 }))
@@ -48,11 +58,12 @@ const alcance = (n) => {
   return ALCANCE[i] + (ALCANCE[i + 1] - ALCANCE[i]) * (n - i)
 }
 
-/** chamas: [{ cor, n: 0..3 }] na ordem de chegada */
+/** chamas: [{ cor, n: 0..3 }] na ordem de chegada. */
 export function Fogo({ chamas, colunas = 80, linhas = 46, parado = false, soUma = false, ...props }) {
   const ref = useRef()
   const alvo = useRef(chamas)
   alvo.current = chamas
+  const trechos = soUma ? 5 : Math.max(5, chamas.length)
   const assinatura = parado ? JSON.stringify(chamas) : ''
 
   useEffect(() => {
@@ -63,18 +74,21 @@ export function Fogo({ chamas, colunas = 80, linhas = 46, parado = false, soUma 
     const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches
     const calor = new Float32Array(colunas * (linhas + 1))
     const origem = new Uint8Array(colunas * (linhas + 1)) // de que trecho veio cada fagulha
-    const niveis = [0, 0, 0, 0, 0]
+    const niveis = Array(trechos).fill(0)
     const antes = []
-    const susto = [0, 0, 0, 0, 0] // caiu lenha: o trecho dispara e depois assenta
-    const porTrecho = colunas / 5
+    const susto = Array(trechos).fill(0) // caiu lenha: o trecho dispara e depois assenta
+    const porTrecho = colunas / trechos
+    const lugares = doMeio(trechos)
+    const cheia = !soUma && trechos > 5 // na sala cheia, quem não fez não parte a fogueira: as vizinhas se espalham até ali, mais baixas
+    const altos = niveis.map((_, t) => contorno(t, trechos))
 
     let direto = true // sem subir aos poucos: usado para abrir já aceso
 
     const passo = () => {
       const donos = []
-      if (soUma) donos.push(...Array(5).fill(alvo.current[0]))
-      else alvo.current.forEach((c, i) => (donos[LUGARES_NA_RODA[i]] = c))
-      for (let t = 0; t < 5; t++) {
+      if (soUma) donos.push(...Array(trechos).fill(alvo.current[0]))
+      else alvo.current.forEach((c, i) => (donos[lugares[i]] = c))
+      for (let t = 0; t < trechos; t++) {
         const n = donos[t]?.n ?? 0
         if (antes[t] !== undefined && n > antes[t] && !calmo) susto[t] = 1
         antes[t] = n
@@ -83,10 +97,15 @@ export function Fogo({ chamas, colunas = 80, linhas = 46, parado = false, soUma 
       }
       for (let x = 0; x < colunas; x++) {
         const t = Math.floor(x / porTrecho)
-        const u = (x + 0.5) / porTrecho - t
-        const altura = linhas * alcance(niveis[t]) * PERFIL[t] * (0.5 + 0.5 * Math.sin(Math.PI * u)) * (1 + susto[t] * 0.7)
+        const u = (x + 0.5) / porTrecho - t // de 0 a 1 na largura da chama
+        let dono = t
+        let altura = linhas * alcance(niveis[t]) * altos[t] * (0.5 + 0.5 * Math.sin(Math.PI * u)) * (1 + susto[t] * 0.7)
+        if (cheia && niveis[t] < 1) for (const [v, longe] of [[t - 1, u], [t + 1, 1 - u]]) {
+          const emprestada = donos[v]?.n ? linhas * alcance(niveis[v]) * altos[v] * (0.6 - 0.45 * longe) * (1 - niveis[t]) : 0
+          if (emprestada > altura) { altura = emprestada; dono = v }
+        }
         const perda = 2 / Math.max(1, altura)
-        origem[linhas * colunas + x] = t
+        origem[linhas * colunas + x] = dono
         calor[linhas * colunas + x] = donos[t] ? 0.82 + Math.random() * 0.18 : 0
         for (let y = 0; y < linhas; y++) {
           const vento = Math.floor(Math.random() * 3) - 1
@@ -159,7 +178,7 @@ export function Fogo({ chamas, colunas = 80, linhas = 46, parado = false, soUma 
       pintar(donos)
     }, 64)
     return () => { clearInterval(relogio); olho.disconnect() }
-  }, [assinatura, colunas, linhas])
+  }, [assinatura, trechos, colunas, linhas])
 
   return <canvas ref={ref} className="fogo" style={{ aspectRatio: `${colunas} / ${linhas}` }} aria-hidden="true" {...props} />
 }

@@ -1,21 +1,10 @@
 // Homenagens a animes. Onde haveria um símbolo da série, entra a chama do FOKE.
-import { area, fita, lado, mecha, n1, vezes } from './traco.js'
-
-const fio = (stroke, strokeWidth) => ({ fill: 'none', stroke, strokeWidth, strokeLinecap: 'round', strokeLinejoin: 'round' })
-const espelho = 'translate(120 0) scale(-1 1)'
-const TRONCO = 'M60 83c-26 0-42 20-43 55h86c-1-35-17-55-43-55z'
-const LADO = 'M84 91c12 9 18 25 19 47H86c3-18 1-34-2-47z'
-const CHAMA = 'M0 9c-6 0-9-5-6-10 2-3 5-4 4-9 6 3 11 8 9 14-1 3-3 5-7 5z'
-const Chama = ({ x, y, e = 1, cor }) => <path transform={`translate(${x} ${y}) scale(${e})`} d={CHAMA} fill={cor} />
+import { Chama, Dentro, espelho, fio, LADO, Mechas, P, TRONCO } from './moldes.jsx'
+import { area, fita, lado, vezes } from './traco.js'
 
 const LOIRO = { base: '#ffd23a', sombra: '#f0a015', linha: '#a85f06', luz: '#fff7c4' }
 const SUPER = { base: '#ffe14a', sombra: '#ffb01c', linha: '#b86c00', luz: '#fffbd6' }
 const PRATA = { base: '#f3f6ff', sombra: '#b7c5e8', linha: '#8497c9', luz: '#ffffff' }
-/** Cada mecha: raiz esquerda, raiz direita, ponta, curva, corpo. De trás para a frente. */
-const Mechas = ({ cor, lista, solta }) => lista.map(([a, b, t, curva, corpo], i) => {
-  const m = mecha(a, b, t, curva, corpo)
-  return <g key={i}><path d={m.toda + 'z'} fill={cor.base} /><path d={solta ? m.sombraSolta : m.sombra} fill={cor.sombra} /><path d={solta ? m.solta : m.toda} {...fio(cor.linha, 1.1)} />{!solta && <path d={m.luz} {...fio(cor.luz, 2)} />}</g>
-})
 
 export const CABELOS = {
   ninja: <>
@@ -161,16 +150,37 @@ export const ROUPAS = {
 }
 
 // vírgula: uma bolinha com rabinho que segue o anel
-const virgula = 'M-1.500-5.300a1.600 1.600 0 1 1 2.900.9C3-4.100 4-3 4.300-1.500 3-2.800 1.500-3.300.2-3.700-.9-3.900-1.500-4.600-1.500-5.300z'
-/** Olho de anime: cílio grosso no canto de fora, branco em amêndoa e íris com anel. O esquerdo é o direito espelhado. */
-const Olho = ({ children, reflexo = true }) => [0, 1].map((k) => (
-  <g key={k} transform={k ? undefined : espelho}>
-    <path d="M65 47.500C67 39 78 36 88.500 42c.5 8-4.500 14.500-12.500 14.500-5.500 0-9.500-3.500-11-9z" fill="#fff" />
-    <g transform={`translate(76 46.800)${k ? '' : ' scale(-1 1)'}`}>{children}{reflexo && <circle cx="-3.300" cy="-3.800" r="1.800" fill="#fff" />}</g>
-    <path d="M64 49.500C65.500 40 77 35.500 90.500 43l4-8.500c-2 1.500-4 2-6 1.700C76 30 64 35 64 49.500z" fill="#0b0b0b" /><path d="M69.500 54.500c4 3 10 3.200 14.500.3" {...fio('#0b0b0b', 1.500)} />
-  </g>
-))
+const virgula = 'M0-2.700a1.950 1.950 0 1 1 1.950-1.950c0 .3 0 .5-.1.700C3.300-3.400 4.400-2.300 4.800-.6 3.100-2.200 1.600-2.800 0-2.700z'
+// O olho direito de cada versão; o esquerdo é ele espelhado. A pálpebra cobre o alto da íris.
+const FORMAS = {
+  m: {
+    branco: 'M64.500 49C68 41.500 78 39 90 42.500c0 7.500-4.800 12.800-12.800 12.800-6 0-10-2.300-12.700-6.300z', centro: [76.800, 47], e: 0.94,
+    traco: <><path d="M62 50.500C65.500 39.500 78 35.500 93 40l-1.500 4.500C80 41 71.500 43 66.500 50z" /><path d="M69 55.300c5 2.300 11.500 2 16.500-1.800" {...fio(P, 1.700)} /></>,
+    sobrancelha: 'M64.500 36C71 30.500 82 27.500 94 30.500c.8 1.500-.3 4-2 4.500-9-1.500-17-.2-25 4-2.500 1-4-1.300-2.500-3z',
+  },
+  f: {
+    branco: 'M64 49.500C65.500 38.500 78 35 89.500 42.500c.5 9.500-4.800 15.800-13 15.800-6 0-10.500-3.300-12.500-8.800z', centro: [76.500, 47.500], e: 1.060,
+    traco: <><path d="M62 51.500C63 38.500 76 33 88.500 39.300c2.300.8 5 .2 7.500-1.800-.8 4-3 6.300-6.300 6.900C79.500 38.500 68.500 41 65 50.500z" /><path d="M69 57.300c4.500 3.200 10.500 3.200 15-.2" {...fio(P, 1.400)} /><path d="M83.500 58.300l2 2.800M79.300 60.300l.8 3" {...fio(P, 1.300)} /></>,
+    sobrancelha: 'M66 28.500c6-4.700 14.500-6 22-3 .8.700.3 1.900-.7 1.800-7-1.600-13.500-.8-20 2.500-1.200.5-2.200-.4-1.300-1.300z',
+  },
+}
+const CILIOS = 'M89 41l7.800-1M85 39.200l7.500-6.200M79.500 38l4.700-8.200'
+/** `alvo`: sobrancelha branca, com contorno. */
+const Olho = ({ forma, alvo, children }) => {
+  const { branco, centro: [x, y], e, traco, sobrancelha } = FORMAS[forma]
+  return [0, 1].map((k) => (
+    <g key={k} transform={k ? undefined : espelho}>
+      <path d={branco} fill="#fff" />
+      <Dentro d={branco}><g transform={`translate(${x} ${y}) scale(${k ? e : -e} ${e})`}>{children}<circle cx="-4.300" cy="-3.200" r="1.700" fill="#fff" /><circle cx="3.400" cy="3.700" r="1" fill="#fff" opacity=".9" /></g><path d="M62 34h32v9.500C82 39.500 71 42 64 52z" fill="#0b1030" opacity=".22" /></Dentro>
+      {forma === 'f' && <path d={CILIOS} {...fio(P, 2.300)} />}
+      {traco}
+      {alvo && <path d={sobrancelha} fill="#f4f7ff" stroke="#7486bd" strokeWidth="1.200" strokeLinejoin="round" />}
+    </g>
+  ))
+}
+const GIRINOS = <><circle r="8.800" fill="#5b0210" /><circle r="7.800" fill="#e3142a" /><path d="M-7.700 1.500a7.800 7.800 0 0 0 15.400 0C4 5.500-4 5.500-7.700 1.500z" fill="#ff5648" /><circle r="4.700" fill="none" stroke="#7a0618" strokeWidth=".8" /><circle r="1.900" fill="#0b0b0b" />{[60, 180, 300].map((a) => <path key={a} transform={`rotate(${a})`} d={virgula} fill="#0b0b0b" />)}</>
+const INFINITO = <><circle r="8.800" fill="#08358c" /><circle r="7.800" fill="#1c8df7" /><path d="M-7.700 1a7.800 7.800 0 0 0 15.400 0C4 5-4 5-7.700 1z" fill="#8cebff" />{vezes(16, (i) => <path key={i} transform={`rotate(${i * 22.5})`} d={i % 2 ? 'M0-3.800v-1.800' : 'M0-3.600v-3.500'} {...fio('#e2f9ff', 0.800)} />)}<circle r="4.900" fill="none" stroke="#0a4fc0" strokeWidth=".6" opacity=".6" /><circle r="2.700" fill="#04143c" stroke="#bff2ff" strokeWidth=".7" /></>
 export const OLHARES = {
-  girinos: <Olho><circle r="8.800" fill="#6d0310" /><circle r="7.800" fill="#ee1c2e" /><path d="M-7.700 1a7.800 7.800 0 0 0 15.400 0c-4 3.400-11.400 3.400-15.400 0z" fill="#ff6a58" /><circle r="4.600" fill="none" stroke="#6d0310" strokeWidth=".6" opacity=".7" /><circle r="1.700" fill="#0b0b0b" />{[0, 120, 240].map((a) => <path key={a} transform={`rotate(${a})`} d={virgula} fill="#0b0b0b" />)}</Olho>,
-  infinito: <Olho><circle r="8.800" fill="#0a3f9e" /><circle r="7.800" fill="#279dff" /><path d="M-7.700 1a7.800 7.800 0 0 0 15.400 0c-4 3.400-11.400 3.400-15.400 0z" fill="#a4f1ff" />{vezes(12, (i) => <path key={i} transform={`rotate(${i * 30})`} d="M0-3.600v-3" stroke="#dff8ff" strokeWidth=".8" strokeLinecap="round" />)}<circle r="2.700" fill="#051c47" /><circle cx="3.200" cy="3.400" r="1" fill="#fff" /></Olho>,
+  girinos: <Olho forma="m">{GIRINOS}</Olho>, girinosf: <Olho forma="f">{GIRINOS}</Olho>,
+  infinito: <Olho forma="m" alvo>{INFINITO}</Olho>, infinitof: <Olho forma="f" alvo>{INFINITO}</Olho>,
 }

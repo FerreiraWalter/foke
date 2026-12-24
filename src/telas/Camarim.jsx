@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { BOCAS, CORES, ITENS, OLHOS } from '../../shared/loja.js'
+import { BOCAS, CORES, ITENS, OLHOS, temItem } from '../../shared/loja.js'
 import { Boneco } from '../Boneco.jsx'
 import { Fogo } from '../Fogo.jsx'
 import { Fundo } from '../Fundo.jsx'
 import { Icone } from '../icones.jsx'
 
-const ABAS = [['chama', 'Chama'], ['corpo', 'Corpo'], ['olhos', 'Olhos'], ['boca', 'Bocas'], ['cabeca', 'Cabeça'], ['rosto', 'Rosto'], ['pescoco', 'Pescoço'], ['fundo', 'Fundos']]
+const ABAS = [['chama', 'Chama'], ['corpo', 'Corpo'], ['olhos', 'Olhos'], ['boca', 'Bocas'], ['cabeca', 'Cabeça'], ['rosto', 'Rosto'], ['pescoco', 'Pescoço'], ['roupa', 'Roupas'], ['fundo', 'Fundos']]
 // em cada aba o boneco aparece enquadrado na parte que muda
-const QUADRO = { pescoco: '4 14 112 124', corpo: '4 10 112 128', rosto: '10 12 100 94', cabeca: '4 -34 112 118' }
+const QUADRO = { pescoco: '4 14 112 124', roupa: '4 -12 112 150', corpo: '4 10 112 128', rosto: '10 12 100 94', cabeca: '4 -34 112 118' }
 const ROSTINHO = '18 12 84 69'
 
 /** Perfil e loja na mesma folha: a capa mostra o boneco com o que está sendo provado. Fora de uma sala não há cor da chama, recado nem rodapé. */
@@ -31,7 +31,7 @@ export function Camarim({ eu, abaInicial, ocupadas, agir, fechar, convidar, sair
   }
   const vestir = (mudanca) => fazer('visual', { visual: { ...eu.visual, ...mudanca } })
   const tocar = (id) => {
-    if (!eu.tem.includes(id)) return setProva(prova === id ? null : id)
+    if (!temItem(eu.tem, id)) return setProva(prova === id ? null : id)
     vestir({ [ITENS[id].lugar]: eu.visual[ITENS[id].lugar] === id ? null : id })
   }
   const itens = Object.entries(ITENS).filter(([, i]) => i.lugar === aba).sort(([, a], [, b]) => a.preco - b.preco)
@@ -39,7 +39,7 @@ export function Camarim({ eu, abaInicial, ocupadas, agir, fechar, convidar, sair
   return (
     <dialog ref={ref} className="camarim" onClose={fechar} onClick={(e) => e.target === ref.current && ref.current.close()} aria-label="Perfil e loja">
       <div className="palco">
-        <Fundo nome={visual.fundo} />
+        <Fundo nome={visual.fundo} vivo />
         <Boneco visual={visual} />
         <button className="x" onClick={() => ref.current.close()} aria-label="Fechar"><Icone nome="fechar" tam={16} /></button>
       </div>
@@ -73,14 +73,14 @@ export function Camarim({ eu, abaInicial, ocupadas, agir, fechar, convidar, sair
           <button key={b} aria-label={`Boca ${i + 1}`} aria-pressed={eu.visual.boca === b} onClick={() => vestir({ boca: b })}><Boneco viewBox="14 12 92 74" visual={{ corpo: eu.visual.corpo, olhos: eu.visual.olhos, boca: b }} /></button>
         ))}
         {itens.map(([id, i]) => {
-          const meu = eu.tem.includes(id)
+          const meu = temItem(eu.tem, id)
           const v = { corpo: eu.visual.corpo, olhos: eu.visual.olhos, boca: eu.visual.boca, [aba]: id }
           return (
             <button key={id} aria-pressed={visual[aba] === id} onClick={() => tocar(id)}>
-              {aba === 'fundo' ? <span className="amostra"><Fundo nome={id} /></span>
+              {aba === 'fundo' ? <span className="amostra"><Fundo nome={id} vivo /></span>
                 : <Boneco viewBox={QUADRO[aba]} visual={v} />}
               <span className="nome">{i.nome}</span>
-              <small>{!meu ? i.preco : eu.visual[aba] === id ? 'Usando' : 'Seu'}</small>
+              <small>{!meu ? i.preco : eu.visual[aba] === id ? 'Usando' : i.preco ? 'Seu' : 'Grátis'}</small>
             </button>
           )
         })}

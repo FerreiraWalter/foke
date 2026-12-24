@@ -67,17 +67,21 @@ const TRES = [{ texto: 'Treinar' }, { texto: 'Ler' }, { texto: 'Andar' }]
 const as = (hora) => mock.timers.setTime(Date.parse(hora + '-03:00'))
 
 let vez = 0
-async function sala3(quando) {
+const sala3 = (quando) => montar(quando, ['ana', 'bia', 'caio'])
+async function montar(quando, nomes) {
   mock.timers.reset()
   mock.timers.enable({ apis: ['Date'], now: Date.parse(quando + '-03:00') })
-  const n = ++vez
-  const [a, b, c] = [await gente('ana' + n), await gente('bia' + n), await gente('caio' + n)]
-  for (const [p, cor] of [[a, 'cobalto'], [b, 'ambar'], [c, 'magenta']]) {
-    const r = await pedir(p.cookie, a.sala ? `/salas/${a.sala}/entrar` : '/salas', { cor, tz: 'America/Sao_Paulo' })
-    Object.assign(p, { id: r.dados.id, chave: r.dados.chave, sala: r.dados.sala.codigo })
-    await p.agir('escolher', { picks: TRES })
+  const n = ++vez, cores = ['cobalto', 'ambar', 'magenta', 'osso', 'aco'], todos = []
+  let sala
+  for (const [i, nome] of nomes.entries()) {
+    const p = await gente(nome + n)
+    const r = await pedir(p.cookie, sala ? `/salas/${sala}/entrar` : '/salas', { cor: cores[i], tz: 'America/Sao_Paulo' })
+    sala ??= r.dados.sala.codigo
+    Object.assign(p, { id: r.dados.id, chave: r.dados.chave, sala })
+    todos.push(p)
   }
-  return [a, b, c]
+  for (const p of todos) await p.agir('escolher', { picks: TRES })
+  return todos
 }
 const limpar = async (...ps) => { for (const p of ps) await p.chegou() }
 const salasDoDisco = () => Object.values(JSON.parse(readFileSync(join(process.env.FOKE_DATA, 'salas.json'), 'utf8')))
@@ -102,18 +106,29 @@ test('chamar atenção chega uma vez, a qualquer hora, e junta quem chamou', asy
   assert.deepEqual(await titulos(c), [`${a.usuario} e ${b.usuario} chamaram sua atenção`])
 })
 
-test('fogo: avisa quem falta, avisa que acendeu, e desmarcar não repete', async () => {
+test('sala de 5: avisa quem falta, avisa que todos fizeram, e desmarcar não repete', async () => {
+  const todos = await montar('2027-03-10T15:00:00', ['ana', 'bia', 'caio', 'duda', 'enzo'])
+  const [a, b, c, d, e] = todos
+  assert.deepEqual(await titulos(d), [`${e.usuario} entrou na sala`])
+  await limpar(...todos)
+  for (const p of [a, b, c]) await p.agir('queimar', { i: 0, done: true })
+  assert.deepEqual([await titulos(d), await titulos(e)], [[], []])
+  await d.agir('queimar', { i: 0, done: true })
+  const [falta] = await e.chegou()
+  assert.deepEqual([falta.titulo, falta.texto], [`${a.usuario}, ${b.usuario}, ${c.usuario} e ${d.usuario} já fizeram hoje`, 'Com a sua, cada um ganha 15 moedas.'])
+  await e.agir('queimar', { i: 0, done: true })
+  const [fim] = await a.chegou()
+  assert.deepEqual([fim.titulo, fim.texto], ['Todos fizeram hoje', '+15 moedas'])
+  await limpar(...todos)
+  await e.agir('queimar', { i: 0, done: false })
+  await e.agir('queimar', { i: 0, done: true })
+  for (const p of todos) assert.deepEqual(await titulos(p), [])
+})
+
+test('sala pequena: cada um cuida do seu, ninguém é cobrado pelos outros', async () => {
   const [a, b, c] = await sala3('2027-03-10T15:00:00')
-  assert.deepEqual(await titulos(a), [`${b.usuario} entrou na sala`, `${c.usuario} entrou na sala`])
-  await limpar(b, c)
-  await a.agir('queimar', { i: 0, done: true })
-  assert.deepEqual([await titulos(b), await titulos(c)], [[], []])
-  await b.agir('queimar', { i: 0, done: true })
-  assert.deepEqual(await titulos(c), [`${a.usuario} e ${b.usuario} já fizeram hoje`])
-  await c.agir('queimar', { i: 0, done: true })
-  assert.deepEqual([await titulos(a), await titulos(b)], [['O fogo acendeu: dia 1'], ['O fogo acendeu: dia 1']])
-  await c.agir('queimar', { i: 0, done: false })
-  await c.agir('queimar', { i: 0, done: true })
+  await limpar(a, b, c)
+  for (const p of [a, b, c]) await p.agir('queimar', { i: 0, done: true })
   assert.deepEqual([await titulos(a), await titulos(b), await titulos(c)], [[], [], []])
 })
 
@@ -192,9 +207,9 @@ test('sair da conta e endereço estranho', async () => {
   assert.equal((await pedir(null, '/avisos')).status, 401)
 })
 
-test('com hora: a foto no horário do dia e o fogo às 21h, uma vez só', async () => {
+test('com hora: a foto no horário do dia e a sequência em risco às 21h, uma vez só', async () => {
   const [a, b, c] = await sala3('2027-03-10T09:00:00')
-  for (const p of [a, b, c]) await p.agir('queimar', { i: 0, done: true }) // dia 10 acende
+  for (const p of [a, b, c]) await p.agir('queimar', { i: 0, done: true })
   as('2027-03-11T09:59:00')
   await limpar(a, b, c)
   pontual(salasDoDisco())
@@ -210,7 +225,6 @@ test('com hora: a foto no horário do dia e o fogo às 21h, uma vez só', async 
   await limpar(b, c)
 
   as('2027-03-11T20:59:00')
-  await a.agir('escolher', { picks: TRES })
   await a.agir('queimar', { i: 0, done: true })
   await limpar(a, b, c)
   pontual(salasDoDisco())
@@ -220,7 +234,7 @@ test('com hora: a foto no horário do dia e o fogo às 21h, uma vez só', async 
   assert.deepEqual(await titulos(a), []) // já fez a sua
   const [n, ...mais] = await b.chegou()
   assert.equal(mais.length, 0)
-  assert.deepEqual([n.titulo, n.texto], ['O fogo de hoje não acendeu', 'Ontem acendeu. Sem acender até meia-noite, volta para o dia 1.'])
+  assert.deepEqual([n.titulo, n.texto], ['Você ainda não fez nada hoje', 'Ontem você fez. Sem fazer uma até meia-noite, volta para o dia 1.'])
 })
 
 test('a hora da foto varia de um dia para o outro', () => {

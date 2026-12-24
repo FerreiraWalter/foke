@@ -1,11 +1,10 @@
 import { useState } from 'react'
 import { ATIVIDADES, ICONES_LIVRES, Icone } from '../icones.jsx'
 
-const limpo = ({ icone, texto }) => ({ icone, texto })
-
-export function Escolha({ ultimas, onSalvar }) {
+/** Só na primeira vez: as 3 voltam sozinhas nos outros dias. */
+export function Escolha({ onSalvar }) {
   const [picks, setPicks] = useState([])
-  const [minhas, setMinhas] = useState(() => (ultimas ?? []).map(limpo).filter((p) => !ATIVIDADES.some((a) => a.texto === p.texto)))
+  const [minhas, setMinhas] = useState([])
   const [texto, setTexto] = useState('')
   const [icone, setIcone] = useState('fosforo')
   const [enviando, setEnviando] = useState(false)
@@ -30,7 +29,7 @@ export function Escolha({ ultimas, onSalvar }) {
 
   return (
     <section className="escolha" aria-labelledby="t-escolha">
-      <h2 id="t-escolha">Escolha 3 pra hoje</h2>
+      <h2 id="t-escolha">Escolha 3 pra todo dia</h2>
       <div className="opcoes">
         {opcoes.map((a) => (
           <button key={a.texto} aria-pressed={tem(a)} disabled={cheio && !tem(a)} onClick={() => alternar(a)}>
@@ -62,7 +61,7 @@ export function Escolha({ ultimas, onSalvar }) {
               : <i />}</li>
           ))}
         </ul>
-        <button className="botao" disabled={!cheio || enviando} onClick={salvar}>{cheio ? 'Começar o dia' : `${picks.length} de 3`}</button>
+        <button className="botao" disabled={!cheio || enviando} onClick={salvar}>{cheio ? 'Começar' : `${picks.length} de 3`}</button>
       </div>
     </section>
   )

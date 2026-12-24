@@ -66,7 +66,7 @@ export const EQUIPAMENTO = {
   },
   nunchaku: <>
     <path d="M37 131c2 3 6 4 10 3M80 129c3 3 6 4 9 3" {...fio('#000', 4)} opacity=".12" />
-    {elos([33, 86], [33, 93], [41, 98], 6)}{elos([87, 86], [87, 92], [80, 96], 6)}
+    {elos([44, 71], [43, 86], [42.500, 99], 8)}{elos([76, 71], [77, 85], [78.500, 97], 8)}
     <Bastao x={42.500} y={99} r={5} /><Bastao x={78.500} y={97} r={-8} />
   </>,
 }
@@ -88,15 +88,6 @@ export const ELMOS = {
   </g>,
 }
 
-// ---- grátis: olhos brancos de quadrinho e a fatia na boca
+// ---- grátis: olhos brancos de quadrinho
 const Fenda = <><path d="M63.500 51C67 42 77 36.500 90 37.500c.5 11-5.500 17.500-14 17.500-5.500 0-10-1-12.500-4z" fill="#fff" stroke={P} strokeWidth="3" strokeLinejoin="round" /><path d="M68 49.500c4-5 10-8.500 17-9.300" fill="none" stroke="#c9d3df" strokeWidth="1.800" strokeLinecap="round" /></>
 export const OLHAR_TARTARUGA = { fenda: <>{Fenda}<g transform={espelho}>{Fenda}</g></> }
-export const BOCA_TARTARUGA = {
-  pizza: <g strokeLinejoin="round">
-    <path d="M44 64c3 1 6 1 9 0" fill="none" stroke={P} strokeWidth="4.500" strokeLinecap="round" />
-    <g transform="translate(-2 1) rotate(13 50 63)"><path d="M50 63c10-5 22-9 34-11l6 24c-4 1-5 1-6 5-.600 3-4 3-4.500 0-.5-3-1.500-4.500-4-5.500-2-.8-3.200 0-3.500 2.500-.3 2.600-3.500 2.600-4 0-.6-5-9-9-18-15z" fill="#ffc83a" stroke={P} strokeWidth="2.500" />
-    <path d="M58 67c8 2 20 5 31 6l1 3c-4 1-5 1-6 5-.600 3-4 3-4.500 0-.5-3-1.500-4.500-4-5.500-2-.8-3.200 0-3.500 2.500-.3 2.600-3.500 2.600-4 0-.5-4-5-7-10-11z" fill="#f09a17" /><path d="M56 62c7-3 13-5 20-6.500" {...fio('#fff0a6', 2)} />
-    <circle cx="69" cy="64.500" r="4.300" fill="#d3352a" /><circle cx="80.500" cy="68.500" r="4.500" fill="#d3352a" /><circle cx="78.500" cy="57.800" r="3" fill="#d3352a" /><path d="M67 63c.6-1 1.600-1.400 2.600-1.300M78.500 67c.6-1 1.600-1.400 2.600-1.300" {...fio('#ff8d78', 1.200)} /><path d="M62.500 62l2.500 1.500M73.500 69.500l1.500 2" {...fio('#3f8f2c', 1.700)} />
-    <path d="M82 50.500c-.5-4.500 6-5.500 7.500-1 2.500 8 5 17 6.500 25 .6 4.500-6 6-7.300 1.500C86.500 67.500 84 59 82 50.500z" fill="#d98b3a" stroke={P} strokeWidth="2.500" /><path d="M86 50.500c2 7 4 14 5.500 21" {...fio('#f7c67f', 2)} /></g>
-  </g>,
-}

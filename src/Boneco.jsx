@@ -1,16 +1,25 @@
+import { isValidElement } from 'react'
 import { ITENS } from '../shared/loja.js'
 import { Fundo } from './Fundo.jsx'
-import * as roupas from './roupas.jsx'
-import { CABELOS, MASCARAS, OLHARES, ROUPAS } from './anime.jsx'
+import { CABELOS, MASCARAS, OLHARES, ROUPAS as ROUPAS_ANIME } from './anime.jsx'
+import { CABELOS_CURTOS } from './cabelos.jsx'
+import { CHAPEUS } from './chapeus.jsx'
 import { BOCAS_F, CABELOS_F, OLHOS_F, PESCOCO_F, ROSTO_F } from './femininas.jsx'
-import { BANDANAS, BOCA_TARTARUGA, ELMOS, EQUIPAMENTO, OLHAR_TARTARUGA } from './tartarugas.jsx'
+import { B, CABECA, Dentro, P, TRONCO } from './moldes.jsx'
+import { ROSTO } from './rosto.jsx'
+import { PESCOCO } from './pescoco.jsx'
+import { PELES } from './peles.jsx'
+import { ROUPAS } from './roupas.jsx'
+import { BANDANAS, ELMOS, EQUIPAMENTO, OLHAR_TARTARUGA } from './tartarugas.jsx'
 
-const CHAPEUS = { ...roupas.CHAPEUS, ...CABELOS, ...ELMOS, ...CABELOS_F }
-const ROSTO = { ...roupas.ROSTO, ...MASCARAS, ...BANDANAS, ...ROSTO_F }
-const PESCOCO = { ...roupas.PESCOCO, ...ROUPAS, ...EQUIPAMENTO, ...PESCOCO_F }
+// os nomes não se repetem na loja, então basta uma lista para todas as abas
+const PECAS = {
+  ...CHAPEUS, ...CABELOS, ...CABELOS_CURTOS, ...CABELOS_F, ...ELMOS,
+  ...ROSTO, ...MASCARAS, ...BANDANAS, ...ROSTO_F,
+  ...PESCOCO, ...PESCOCO_F, ...EQUIPAMENTO,
+  ...ROUPAS, ...ROUPAS_ANIME,
+}
 
-const P = '#0b0b0b'
-const B = '#fff'
 const l = { fill: 'none', stroke: P, strokeWidth: 4.5, strokeLinecap: 'round', strokeLinejoin: 'round' }
 const espiral = (cx) => `M${cx} 47c0-2.500 4-2.500 4 .5 0 4-7.500 4-7.500-1 0-7 11.500-7 11.500 1 0 9-15.500 9-15.500-1.500 0-4 2-7 5-8.500`
 
@@ -45,45 +54,39 @@ const BOCAS = {
   assobio: <circle cx="60" cy="65" r="5" />,
   onda: <path {...l} d="M46 65q4.500-6 9 0t9 0 9 0" />,
   costura: <path {...l} strokeWidth="3" d="M46 65h28M51 61v8M60 61v8M69 61v8" />,
-  fosforo: <>
-    <path {...l} d="M49 65c5 1 10 1 14-1" />
-    <g transform="rotate(12 64 64)">
-      <path d="M64.500 60.500H74v7h-9.500c-2 0-2-7 0-7z" fill="#d98b3f" /><path d="M67 62h.1M70 65h.1M72 62h.1" stroke="#9c5a1e" strokeWidth="1.6" strokeLinecap="round" />
-      <path d="M74 60.500h21v7H74z" fill="#fdfcf8" /><path d="M74 65h21v2.500H74z" fill="#cdc9be" />
-      <path d="M95 60.500h3v7h-3z" fill="#77716a" /><path d="M98 60.500c3 0 4 2 4 3.500s-1 3.500-4 3.500z" fill="#ff5a26" />
-    </g>
-    <path d="M102 65c7-6-3-11 2-18 4-6 1-9-1-13" fill="none" stroke="#a9a6a0" strokeWidth="3" strokeLinecap="round" opacity=".7" />
-  </>,
-  vampiro: <><path d="M46 60c9 4 19 4 28 0-1 13-27 13-28 0z" /><path d="M50 62l3 9 4-8zM70 62l-3 9-4-8z" fill={B} /></>,
   ouro: <><path d="M44 59c10 4 22 4 32 0 0 17-32 17-32 0z" /><path d="M47 61c9 3 17 3 26 0l-1 5c-8 3-16 3-24 0z" fill={B} /><path d="M62 63l7-1-.5 5-6.500 1z" fill="#ffbf1f" /></>,
   chiclete: <><path {...l} d="M49 65h8" /><circle cx="68" cy="67" r="12" fill="#ff6fae" /><path d="M61 64c1-3 3-5 6-5" stroke={B} strokeWidth="3" strokeLinecap="round" fill="none" /><path d="M59 75c6 6 17 4 21-5 0 14-16 17-21 5z" fill="#000" opacity=".14" /></>,
   sorrisao: <><path d="M37 57c14 5 32 5 46 0 0 22-46 22-46 0z" fill={B} stroke={P} strokeWidth="3.500" strokeLinejoin="round" /><path d="M39 64c13 4 29 4 42 0M49 60v11M60 61v12M71 60v11" fill="none" stroke={P} strokeWidth="1.800" /></>,
-  carne: <><path d="M42 65h40" stroke={P} strokeWidth="9" strokeLinecap="round" /><path d="M42 65h42" stroke="#fff6e0" strokeWidth="5" strokeLinecap="round" /><g fill="#fff6e0" stroke={P} strokeWidth="2"><path d="M40 62c-5-6-11 0-7 3-4 3 2 9 7 3zM87 62c5-6 11 0 7 3 4 3-2 9-7 3z" /></g><path d="M47 65c0-9 7-12 16-12s17 4 17 12-8 13-17 13-16-4-16-13z" fill="#a8481c" stroke={P} strokeWidth="2.500" /><path d="M52 62c2-4 6-5 10-5" fill="none" stroke="#f0a060" strokeWidth="3" strokeLinecap="round" /><path d="M70 57c5 3 6 11 1 17M62 73c3 1 5 1 7 0" fill="none" stroke="#6e2708" strokeWidth="2" strokeLinecap="round" /></>,
-  ...BOCA_TARTARUGA,
   ...BOCAS_F,
   nenhuma: null,
 }
 
+/** Peça de uma camada só é o próprio desenho; as outras dizem o que vai atrás e o que vai na frente. */
+const frente = (peca) => (isValidElement(peca) ? peca : peca?.frente)
+
 export function Boneco({ visual = {}, apagado = false, ...props }) {
-  const corpo = ITENS[visual.corpo]?.cor ?? '#f6f4ef'
-  const rosto = ROSTO[visual.rosto]
-  const roupa = PESCOCO[visual.pescoco]
-  const cabeca = CHAPEUS[visual.cabeca]
+  const { cor: corpo = '#f6f4ef', escuro } = ITENS[visual.corpo] ?? {}
+  const pele = PELES[visual.corpo]
+  const [rosto, roupa, pescoco, cabeca] = [visual.rosto, visual.roupa, visual.pescoco, visual.cabeca].map((id) => PECAS[id])
   return (
-    <svg viewBox="4 -34 112 172" className={'boneco' + (apagado ? ' apagado' : '')} aria-hidden="true" {...props}>
+    <svg viewBox="4 -34 112 172" className={'boneco' + (apagado ? ' apagado' : '') + (escuro ? ' escuro' : '')} aria-hidden="true" {...props}>
       {rosto?.tras}
       {cabeca?.tras}
       {roupa?.tras}
-      <path d="M60 83c-26 0-42 20-43 55h86c-1-35-17-55-43-55z" fill={corpo} />
+      <path d={TRONCO} fill={corpo} />
+      {pele && <Dentro>{pele}</Dentro>}
       <path d="M86 94c10 10 16 26 17 44H88c2-16 2-31-2-44z" fill="#000" opacity=".1" />
       <path d="M38 88c6 6 13 8 22 8s16-2 22-8c-6-3-13-5-22-5s-16 2-22 5z" fill="#000" opacity=".22" />
-      {roupa?.frente ?? roupa}
-      <path d="M60 17c23 0 36 13 36 32 0 18-14 30-36 30S24 67 24 49c0-19 13-32 36-32z" fill={corpo} />
+      {frente(roupa)}
+      {pescoco?.tras}
+      {frente(pescoco)}
+      <path d={CABECA} fill={corpo} />
+      {pele && <Dentro d={CABECA}>{pele}</Dentro>}
       {rosto?.pele}
       <path d="M96 49c0 18-14 30-36 30-14 0-25-5-31-13 7 4 15 6 25 6 24 0 36-11 38-34 3 3 4 7 4 11z" fill="#000" opacity=".12" />
       <g fill={P}>{!rosto?.semOlhos && (OLHOS[visual.olhos] ?? OLHOS.furo)}{visual.boca in BOCAS ? BOCAS[visual.boca] : BOCAS.reta}</g>
       {rosto?.frente}
-      {cabeca?.frente ?? (cabeca?.tras ? null : cabeca)}
+      {frente(cabeca)}
     </svg>
   )
 }

@@ -1,30 +1,14 @@
 // Cabelos, maquiagem, acessórios e roupas femininas. Cabelo comprido tem uma parte atrás do corpo.
-import { area, fita, lado, n1, vezes } from './traco.js'
+import { Trancado } from './cabelos.jsx'
+import { fio, P, Par, TINTA, TRONCO } from './moldes.jsx'
+import { COLAR } from './pescoco.jsx'
+import { aoLongo, area, fita, lado, n1, vezes } from './traco.js'
 
-const fio = (stroke, strokeWidth) => ({ fill: 'none', stroke, strokeWidth, strokeLinecap: 'round', strokeLinejoin: 'round' })
-const espelho = 'translate(120 0) scale(-1 1)'
-const TRONCO = 'M60 83c-26 0-42 20-43 55h86c-1-35-17-55-43-55z'
-const P = '#0b0b0b'
-/** A mesma peça dos dois lados do rosto. */
-const Par = ({ children }) => <>{children}<g transform={espelho}>{children}</g></>
-
-const PRETO = { base: '#2c2536', sombra: '#17121f', linha: '#0b0810', luz: '#8272a3' }
-const COBRE = { base: '#c4502a', sombra: '#87290f', linha: '#4d1406', luz: '#ff9d66' }
-const CASTANHO = { base: '#54301f', sombra: '#321a10', linha: '#1c0d07', luz: '#a86c45' }
-const CEREJA = { base: '#d42a78', sombra: '#8e1050', linha: '#4f0529', luz: '#ff8dbd' }
-const MEL = { base: '#eab54a', sombra: '#b97a1c', linha: '#6e430a', luz: '#fff0b0' }
+const { preto: PRETO, cobre: COBRE, castanho: CASTANHO, cereja: CEREJA, mel: MEL } = TINTA
 
 // ---- cachos: cada um é uma bola com o caracol por dentro
 const Cacho = ({ x, y, r, g = 0, c = CASTANHO }) => <g transform={`translate(${n1(x)} ${n1(y)}) rotate(${g}) scale(${n1(r / 10)})`}><circle r="10" fill={c.base} stroke={c.linha} strokeWidth="1.300" /><path d="M-9.600 2.500A10 10 0 0 0 9.500 3C5 7-5 7-9.600 2.500z" fill={c.sombra} /><path d="M-6-3.500C-4-8 5-8 6-1.500 6.500 4-2.500 5-3 .5-3-2.500 1.500-3 2-.3" {...fio(c.luz, 1.500)} /></g>
 const JUBA = vezes(17, (k) => { const a = Math.PI * (0.83 + (k * 1.340) / 16), R = 38 + (k % 2) * 5; return { x: 60 + Math.cos(a) * R * 1.02, y: 42 + Math.sin(a) * R, r: 11 + (k % 3) * 1.100, g: k * 47 } })
-
-// ---- tranças: gomos que se cruzam ao longo da descida
-const GOMOS = vezes(9, (k) => ({ x: 19.500 - Math.sin(k * 0.5) * 1.800, y: 52 + k * 8.200, e: 1 - k * 0.035 }))
-const Tranca = () => <>
-  {GOMOS.map(({ x, y, e }, k) => <g key={k} transform={`translate(${n1(x)} ${n1(y)}) scale(${n1(e * 10) / 10})`} stroke={PRETO.linha} strokeWidth="1.100" strokeLinejoin="round"><path d="M7-6c2 6-2 11-8 13-2-5 1-10 8-13z" fill={PRETO.sombra} /><path d="M-7-6c-2 6 1 12 8 14 3-6-1-11-8-14z" fill={PRETO.base} /><path d="M-5-2c0 3 1.500 5.500 4 7" {...fio(PRETO.luz, 1.200)} /></g>)}
-  {[2, 5].map((k) => <g key={k} transform={`translate(${n1(GOMOS[k].x)} ${n1(GOMOS[k].y - 3)})`}><rect x="-7" y="-2.800" width="14" height="5.600" rx="2.200" fill="#ffc93d" stroke="#7a4c05" strokeWidth="1" /><path d="M-4.500-1h5" {...fio('#fff6c9', 1.200)} /></g>)}
-  <path d="M14.500 123c-1 5-1 9 1 13 3 1 5 1 7 0 2-4 2-8 1-13z" fill={PRETO.base} stroke={PRETO.linha} strokeWidth="1.100" /><rect x="13.500" y="119.500" width="11" height="5" rx="2" fill="#ffc93d" stroke="#7a4c05" strokeWidth="1" />
-</>
 
 // ---- rabo de cavalo
 const RABO = fita([[62, 6], [70, -15], [90, -17], [101, 10], [98, 44], [104, 72], [100, 98]], (t) => (5 + 10.500 * Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.85)) ** 0.8) * (1 - t ** 5), 46)
@@ -59,9 +43,13 @@ export const CABELOS_F = {
 
   trancas: {
     frente: <>
-      <Par><Tranca /></Par>
-      <path d="M22 54C15 23 34 6 60 6s45 17 38 48c-3-14-9-22-17-26-6-3-13-5-21-9-8 4-15 6-21 9-8 4-14 12-17 26z" fill={PRETO.base} stroke={PRETO.linha} strokeWidth="1.300" strokeLinejoin="round" /><path d="M81 10c14 7 21 21 17 44-3-14-9-22-17-26-4-2-8-3.500-12-5 6-3 10-7 12-13z" fill={PRETO.sombra} />
-      <path d="M60 7v12M51 7.500C44 12 38 19 33 32M42 10c-8 5-14 13-17 28M69 7.500C76 12 82 19 87 32M78 10c8 5 14 13 17 28" {...fio(PRETO.linha, 1.400)} /><path d="M46.500 10.500C40 15 34 22 30 31M55.500 9.500c-4 4-7 8-9.500 13" {...fio(PRETO.luz, 1.700)} strokeDasharray="3 2.500" />
+      <Par>
+        <path d="M20.500 113c-3 6-3 14 0 20 3 2 7 2 10 0 3-6 3-14 0-20z" fill={PRETO.base} stroke={PRETO.linha} strokeWidth="1.300" strokeLinejoin="round" /><path d="M24 119c-1 4-1 8 0 12M28 119c1 4 1 8 0 12" {...fio(PRETO.luz, 1.200)} />
+        <Trancado pts={[[25, 45], [19, 62], [19, 84], [25, 106]]} n={8} cor={PRETO} afina={0.15} />
+        <g stroke="#7a4c05" strokeWidth="1.200" strokeLinejoin="round"><rect x="17.500" y="109" width="16" height="7.500" rx="3" fill="#ffc93d" /><rect x="10" y="72.500" width="18" height="6" rx="2.800" fill="#ffc93d" /></g><path d="M20.500 111.500h6M13 74.700h7" {...fio('#fff6c9', 1.500)} />
+      </Par>
+      <path d="M22 50C15 21 35 5 60 5s45 16 38 45c-3-13-9-20-16-24-7-3-15-6-22-13-7 7-15 10-22 13-7 4-13 11-16 24z" fill={PRETO.sombra} stroke={PRETO.linha} strokeWidth="1.300" strokeLinejoin="round" />
+      <Par><Trancado pts={[[57, 9], [47, 10], [35, 19], [27, 31], [24.500, 43]]} n={9} e={0.62} afina={-0.25} cor={PRETO} /></Par>
     </>,
   },
 
@@ -110,16 +98,16 @@ export const ROSTO_F = {
   sardas: { pele: <><Par><ellipse cx="36" cy="61" rx="9.500" ry="6" fill="#ff5d7a" opacity=".42" /></Par><path d="M52 55h.1M57 57.500h.1M63 57.500h.1M68 55h.1M60 54h.1M46 57h.1M74 57h.1M42 60h.1M78 60h.1" {...fio('#a8552f', 2.300)} /></> },
 }
 
-const LACRE = 'M42 86c5 5 31 5 36 0'
-const contas = (n, y, fundo, r) => vezes(n, (k) => { const t = k / (n - 1), u = 2 * t - 1; return [n1(60 + u * 25), n1(y + (1 - u * u) * fundo), r] })
+const LACRE = 'M43.500 79C48 90 72 90 76.500 79'
+const CURTO = [[47.500, 70], [49, 81], [54, 88.500], [60, 90.500], [66, 88.500], [71, 81], [72.500, 70]]
 const Perola = ({ x, y, r }) => <g><circle cx={x} cy={y} r={r} fill="#f7f1ea" stroke="#8c7f86" strokeWidth=".9" /><path d={`M${n1(x + r * 0.75)} ${n1(y - r * 0.2)}a${r * 0.8} ${r * 0.8} 0 0 1-${n1(r * 1.200)} ${n1(r * 0.9)}`} {...fio('#cdb9c4', 1.100)} /><circle cx={n1(x - r * 0.3)} cy={n1(y - r * 0.35)} r={n1(r * 0.28)} fill="#fff" /></g>
 export const PESCOCO_F = {
-  perolas: <>{contas(15, 86, 22, 3.300).map(([x, y, r]) => <Perola key={x} x={x} y={y} r={r} />)}{contas(11, 84, 9, 3).map(([x, y, r]) => <Perola key={'c' + x} x={x} y={y} r={r} />)}</>,
+  perolas: <>{aoLongo(COLAR, 16).map(({ x, y }, k) => <Perola key={k} x={x} y={y} r={3.200} />)}{aoLongo(CURTO, 12).map(({ x, y }, k) => <Perola key={k} x={x} y={y} r={2.700} />)}</>,
 
   gargantilha: <>
-    <path d="M37 82c8 6 38 6 46 0l1.500 8c-9 7-40 7-49 0z" fill="#1a141d" /><path d={LACRE} {...fio('#5d4a66', 1.200)} strokeDasharray="1.500 2.500" />
-    {vezes(9, (k) => { const u = (k - 4) / 4; return <path key={k} transform={`translate(${n1(60 + u * 21)} ${n1(94.700 - u * u * 4.200)}) rotate(${n1(-u * 14)})`} d="M-3-1c0 5 6 5 6 0" fill="#1a141d" /> })}
-    <circle cx="60" cy="98" r="2.200" {...fio('#ffc93d', 1.500)} /><path d="M60 100.500c5 5 7 9 7 12.500a7 7 0 0 1-14 0c0-3.500 2-7.500 7-12.500z" fill="#d3143c" stroke="#ffc93d" strokeWidth="1.700" /><path d="M56.500 111c0-2 1-4 2.500-6" {...fio('#ff9db1', 1.600)} />
+    <path d="M43.500 71C46 84.500 74 84.500 76.500 71l2.500 10C74 95 46 95 41 81z" fill="#1a141d" /><path d={LACRE} {...fio('#5d4a66', 1.200)} strokeDasharray="1.500 2.500" />
+    {aoLongo([[41.500, 82], [48, 90], [60, 93], [72, 90], [78.500, 82]], 9).map(({ x, y, g }, k) => <path key={k} transform={`translate(${x} ${y}) rotate(${g})`} d="M-3-1.500c0 5 6 5 6 0" fill="#1a141d" />)}
+    <circle cx="60" cy="97" r="2.200" {...fio('#ffc93d', 1.500)} /><path d="M60 99.500c5 5 7 9 7 12.500a7 7 0 0 1-14 0c0-3.500 2-7.500 7-12.500z" fill="#d3143c" stroke="#ffc93d" strokeWidth="1.700" /><path d="M56.500 111c0-2 1-4 2.500-6" {...fio('#ff9db1', 1.600)} />
   </>,
 
   vestido: <>

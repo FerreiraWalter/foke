@@ -17,21 +17,21 @@ const foto = (n) => 'data:image/jpeg;base64,' + readFileSync(new URL(`./fotos/${
 const GENTE = [
   {
     nome: 'Rafa', cor: 'cobalto', recado: 'pizza depois do treino', casa: 'poltrona',
-    visual: { olhos: 'grande', boca: 'nenhuma', corpo: 'verde', rosto: 'bandanaazul', pescoco: 'casco', cabeca: null, fundo: 'esgoto' },
+    visual: { olhos: 'grande', boca: 'nenhuma', corpo: 'verde', rosto: 'bandanaazul', roupa: 'casco', cabeca: null, fundo: 'esgoto' },
     picks: [{ icone: 'treino', texto: 'Treinar' }, { icone: 'agua', texto: 'Beber 2 L de água' }, { icone: 'cachorro', texto: 'Passear com o cachorro' }],
     provas: [{ texto: '40 min de perna, amanhã não ando' }, null, { texto: 'ele que me passeou' }],
     recados: ['pizza depois do treino', 'alguém viu meu skate?', 'hoje eu passo todo mundo'],
   },
   {
     nome: 'Bia', cor: 'ambar', recado: 'faltam 2 esferas', casa: 'janela',
-    visual: { olhos: 'fenda', boca: 'reta', corpo: null, rosto: null, pescoco: 'kimono', cabeca: 'dourado', fundo: 'dragao' },
+    visual: { olhos: 'fenda', boca: 'reta', corpo: null, rosto: null, roupa: 'kimono', cabeca: 'dourado', fundo: 'dragao' },
     picks: [{ icone: 'ler', texto: 'Ler 10 páginas' }, { icone: 'musica', texto: 'Tocar violão' }, { icone: 'dormir', texto: 'Dormir antes das 23h' }],
     provas: [{ foto: 'livro' }, { foto: 'violao' }, null],
     recados: ['faltam 2 esferas', 'lendo, já volto', 'esse primeiro lugar é meu'],
   },
   {
     nome: 'Caio', cor: 'magenta', recado: 'só mais um macarrão', casa: 'panela', trocaFundo: ['lamen', 'lava'],
-    visual: { olhos: 'furo', boca: 'sorriso', corpo: null, rosto: null, pescoco: 'nuvem', cabeca: 'ninja', fundo: 'lamen' },
+    visual: { olhos: 'furo', boca: 'sorriso', corpo: null, rosto: null, roupa: 'nuvem', cabeca: 'ninja', fundo: 'lamen' },
     picks: [{ icone: 'cozinhar', texto: 'Cozinhar em casa' }, { icone: 'idioma', texto: 'Estudar japonês' }, { icone: 'arrumar', texto: 'Arrumar o quarto' }],
     provas: [{ foto: 'panela' }, { texto: 'aprendi 5 kanji e esqueci 4' }, null],
     recados: ['só mais um macarrão', 'quarto: em obras', 'cadê vocês'],
